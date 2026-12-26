@@ -13,6 +13,21 @@ test "generator: same seed is deterministic and mixes every step kind" {
 }
 
 ///|
+test "generator: seed 1 has a cross-backend golden script" {
+  let expected = [
+    "put gamma=631", "put epsilon=591", "flush", "flush", "put beta=765", "put delta=646",
+    "put beta=636", "put alpha=565", "put delta=551", "flush", "delete delta", "put beta=686",
+    "put delta=496", "put delta=73", "put gamma=169", "delete alpha", "delete gamma",
+    "delete gamma", "put alpha=947", "delete delta", "delete beta", "put alpha=951",
+    "flush", "put tail=1",
+  ].join("\n")
+  assert_eq(
+    @mooncrash.steps_script(@mooncrash.generated_workload(1, 24)),
+    expected,
+  )
+}
+
+///|
 test "stress: 32 deterministic seeds pass safe and catch the no-sync control" {
   let seeds = 32
   let length = 24
