@@ -49,3 +49,11 @@ jobs:
       - name: MoonCrash selftest
         run: |
           moon run cmd/main --target wasm-gc -- selftest
+
+      - name: MoonCrash stress
+        run: |
+          moon run cmd/main --target wasm-gc -- stress
+
+      - name: MoonCrash quickstart
+        run: |
+          moon run examples/quickstart --target wasm-gc
