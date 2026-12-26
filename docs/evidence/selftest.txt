@@ -1,0 +1,7 @@
+﻿MoonCrash selftest
+PASS safe policy passes every crash boundary
+PASS no-sync negative control is rejected
+PASS first no-sync failure is step 1: missing alpha=1
+PASS torn-tail scan accepts every byte prefix
+PASS shrinker finds a smaller still-failing workload
+SELFTEST: PASS

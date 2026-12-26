@@ -1,0 +1,358 @@
+﻿{
+"schema": "mooncrash.demo.v1",
+"verdict_ok": true,
+"safe": {
+  "schema": "mooncrash.campaign.v1",
+  "mode": "sync_each",
+  "total_steps": 8,
+  "total_points": 9,
+  "passed_points": 9,
+  "failed_points": 0,
+  "failure_free": true,
+  "points": [
+    {
+      "step": 0,
+      "passed": true,
+      "detail": null,
+      "expected": [],
+      "actual": []
+    },
+    {
+      "step": 1,
+      "passed": true,
+      "detail": null,
+      "expected": [
+        {
+          "key": "alpha",
+          "value": "1"
+        }
+      ],
+      "actual": [
+        {
+          "key": "alpha",
+          "value": "1"
+        }
+      ]
+    },
+    {
+      "step": 2,
+      "passed": true,
+      "detail": null,
+      "expected": [
+        {
+          "key": "alpha",
+          "value": "1"
+        },
+        {
+          "key": "beta",
+          "value": "2"
+        }
+      ],
+      "actual": [
+        {
+          "key": "alpha",
+          "value": "1"
+        },
+        {
+          "key": "beta",
+          "value": "2"
+        }
+      ]
+    },
+    {
+      "step": 3,
+      "passed": true,
+      "detail": null,
+      "expected": [
+        {
+          "key": "alpha",
+          "value": "11"
+        },
+        {
+          "key": "beta",
+          "value": "2"
+        }
+      ],
+      "actual": [
+        {
+          "key": "alpha",
+          "value": "11"
+        },
+        {
+          "key": "beta",
+          "value": "2"
+        }
+      ]
+    },
+    {
+      "step": 4,
+      "passed": true,
+      "detail": null,
+      "expected": [
+        {
+          "key": "alpha",
+          "value": "11"
+        }
+      ],
+      "actual": [
+        {
+          "key": "alpha",
+          "value": "11"
+        }
+      ]
+    },
+    {
+      "step": 5,
+      "passed": true,
+      "detail": null,
+      "expected": [
+        {
+          "key": "alpha",
+          "value": "11"
+        }
+      ],
+      "actual": [
+        {
+          "key": "alpha",
+          "value": "11"
+        }
+      ]
+    },
+    {
+      "step": 6,
+      "passed": true,
+      "detail": null,
+      "expected": [
+        {
+          "key": "alpha",
+          "value": "11"
+        },
+        {
+          "key": "gamma",
+          "value": "3"
+        }
+      ],
+      "actual": [
+        {
+          "key": "alpha",
+          "value": "11"
+        },
+        {
+          "key": "gamma",
+          "value": "3"
+        }
+      ]
+    },
+    {
+      "step": 7,
+      "passed": true,
+      "detail": null,
+      "expected": [
+        {
+          "key": "gamma",
+          "value": "3"
+        }
+      ],
+      "actual": [
+        {
+          "key": "gamma",
+          "value": "3"
+        }
+      ]
+    },
+    {
+      "step": 8,
+      "passed": true,
+      "detail": null,
+      "expected": [
+        {
+          "key": "delta",
+          "value": "4"
+        },
+        {
+          "key": "gamma",
+          "value": "3"
+        }
+      ],
+      "actual": [
+        {
+          "key": "delta",
+          "value": "4"
+        },
+        {
+          "key": "gamma",
+          "value": "3"
+        }
+      ]
+    }
+  ]
+},
+"negative_control": {
+  "schema": "mooncrash.campaign.v1",
+  "mode": "no_sync",
+  "total_steps": 8,
+  "total_points": 9,
+  "passed_points": 2,
+  "failed_points": 7,
+  "failure_free": false,
+  "points": [
+    {
+      "step": 0,
+      "passed": true,
+      "detail": null,
+      "expected": [],
+      "actual": []
+    },
+    {
+      "step": 1,
+      "passed": false,
+      "detail": "missing alpha=1",
+      "expected": [
+        {
+          "key": "alpha",
+          "value": "1"
+        }
+      ],
+      "actual": []
+    },
+    {
+      "step": 2,
+      "passed": false,
+      "detail": "missing alpha=1",
+      "expected": [
+        {
+          "key": "alpha",
+          "value": "1"
+        },
+        {
+          "key": "beta",
+          "value": "2"
+        }
+      ],
+      "actual": []
+    },
+    {
+      "step": 3,
+      "passed": false,
+      "detail": "missing alpha=11",
+      "expected": [
+        {
+          "key": "alpha",
+          "value": "11"
+        },
+        {
+          "key": "beta",
+          "value": "2"
+        }
+      ],
+      "actual": []
+    },
+    {
+      "step": 4,
+      "passed": false,
+      "detail": "missing alpha=11",
+      "expected": [
+        {
+          "key": "alpha",
+          "value": "11"
+        }
+      ],
+      "actual": []
+    },
+    {
+      "step": 5,
+      "passed": true,
+      "detail": null,
+      "expected": [
+        {
+          "key": "alpha",
+          "value": "11"
+        }
+      ],
+      "actual": [
+        {
+          "key": "alpha",
+          "value": "11"
+        }
+      ]
+    },
+    {
+      "step": 6,
+      "passed": false,
+      "detail": "missing gamma=3",
+      "expected": [
+        {
+          "key": "alpha",
+          "value": "11"
+        },
+        {
+          "key": "gamma",
+          "value": "3"
+        }
+      ],
+      "actual": [
+        {
+          "key": "alpha",
+          "value": "11"
+        }
+      ]
+    },
+    {
+      "step": 7,
+      "passed": false,
+      "detail": "missing gamma=3",
+      "expected": [
+        {
+          "key": "gamma",
+          "value": "3"
+        }
+      ],
+      "actual": [
+        {
+          "key": "alpha",
+          "value": "11"
+        }
+      ]
+    },
+    {
+      "step": 8,
+      "passed": false,
+      "detail": "missing delta=4",
+      "expected": [
+        {
+          "key": "delta",
+          "value": "4"
+        },
+        {
+          "key": "gamma",
+          "value": "3"
+        }
+      ],
+      "actual": [
+        {
+          "key": "alpha",
+          "value": "11"
+        }
+      ]
+    }
+  ]
+},
+"torn_tail": {
+  "schema": "mooncrash.torn_tail.v1",
+  "total_cuts": 215,
+  "accepted": 215,
+  "rejected": 0,
+  "first_rejected": null,
+  "failure_free": true
+},
+"shrink": {
+  "schema": "mooncrash.shrink.v1",
+  "original_steps": 8,
+  "minimal_steps": 1,
+  "trials": 9,
+  "reduced": true,
+  "steps": [
+    "put delta=4"
+  ]
+}
+}

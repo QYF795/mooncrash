@@ -1,0 +1,30 @@
+﻿MoonCrash 0.1.0 - reference WAL demonstration
+workload: 8 steps, checked at every step boundary plus the initial boundary
+
+sync_each: 9/9 crash points passed, 0 failed
+  PASS boundary 0
+  PASS boundary 1
+  PASS boundary 2
+  PASS boundary 3
+  PASS boundary 4
+  PASS boundary 5
+  PASS boundary 6
+  PASS boundary 7
+  PASS boundary 8
+
+no_sync: 2/9 crash points passed, 7 failed
+  PASS boundary 0
+  FAIL boundary 1: missing alpha=1
+  FAIL boundary 2: missing alpha=1
+  FAIL boundary 3: missing alpha=11
+  FAIL boundary 4: missing alpha=11
+  PASS boundary 5
+  FAIL boundary 6: missing gamma=3
+  FAIL boundary 7: missing gamma=3
+  FAIL boundary 8: missing delta=4
+
+torn_tail: 215/215 byte-prefix cuts recover to a legal state, 0 rejected
+shrink: 8 -> 1 steps in 9 trials
+  put delta=4
+
+VERDICT: PASS - safe policy survives every boundary; no-sync negative control is caught and shrunk.
