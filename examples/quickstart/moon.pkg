@@ -1,0 +1,5 @@
+import {
+  "QYF795/mooncrash",
+}
+
+pkgtype(kind: "executable")
