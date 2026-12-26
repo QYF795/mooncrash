@@ -87,6 +87,7 @@ pub fn run_campaign(
     match step {
       Put(key, value) => store.commit([WalOp::Set(key, value)])
       Delete(key) => store.commit([WalOp::Remove(key)])
+      Batch(ops) => store.commit(ops)
       Flush => store.flush()
     }
     expected = next
@@ -130,6 +131,7 @@ pub fn torn_tail_report(steps : Array[Step]) -> TornReport raise FsError {
     match step {
       Put(key, value) => store.commit([WalOp::Set(key, value)])
       Delete(key) => store.commit([WalOp::Remove(key)])
+      Batch(ops) => store.commit(ops)
       Flush => store.flush()
     }
     state = next

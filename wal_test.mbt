@@ -13,6 +13,28 @@ test "wal: one record round trips a batch and preserves atomicity" {
 }
 
 ///|
+test "batch step: several operations commit atomically at one boundary" {
+  let steps = [
+    @mooncrash.Step::Put("old", "0"),
+    @mooncrash.Step::Batch([
+      @mooncrash.WalOp::Set("a", "1"),
+      @mooncrash.WalOp::Set("b", "2"),
+      @mooncrash.WalOp::Remove("old"),
+      @mooncrash.WalOp::Set("a", "final"),
+    ]),
+    @mooncrash.Step::Flush,
+  ]
+  let safe = @mooncrash.run_campaign(steps, @mooncrash.Durability::SyncEach)
+  assert_true(safe.failure_free())
+  assert_eq(safe.total_points(), 4)
+  assert_eq(safe.points[2].expected, [("a", "final"), ("b", "2")])
+  assert_eq(safe.points[2].actual, [("a", "final"), ("b", "2")])
+  let torn = @mooncrash.torn_tail_report(steps)
+  assert_true(torn.failure_free())
+  assert_eq(@mooncrash.steps_script(steps).contains("batch["), true)
+}
+
+///|
 test "wal: a short, corrupted, or extra-garbage tail never applies its record" {
   let first = @mooncrash.encode_record([@mooncrash.WalOp::Set("a", "1")])
   let second = @mooncrash.encode_record([

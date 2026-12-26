@@ -1,10 +1,12 @@
 ///|
 /// One externally visible step in a crash-test workload. A `Put` or `Delete`
-/// is a committed record in the reference WAL; `Flush` asks the store to sync
-/// the WAL file without adding a record.
+/// is a committed record in the reference WAL; `Batch` is one atomic record
+/// carrying several operations; `Flush` asks the store to sync the WAL file
+/// without adding a record.
 pub(all) enum Step {
   Put(String, String)
   Delete(String)
+  Batch(Array[WalOp])
   Flush
 }
 
@@ -13,12 +15,23 @@ pub fn Step::describe(self : Step) -> String {
   match self {
     Put(key, value) => "put \{key}=\{value}"
     Delete(key) => "delete \{key}"
+    Batch(ops) => {
+      let mut text = "batch["
+      for i = 0; i < ops.length(); i = i + 1 {
+        if i > 0 {
+          text = text + ", "
+        }
+        text = text + ops[i].describe()
+      }
+      text + "]"
+    }
     Flush => "flush"
   }
 }
 
 ///|
-/// A logical WAL operation. Every non-Flush Step becomes exactly one of these.
+/// A logical WAL operation. `Put`/`Delete` wrap one of these; `Batch` carries
+/// an array of them in a single record.
 pub(all) enum WalOp {
   Set(String, String)
   Remove(String)
@@ -149,6 +162,10 @@ fn Step::apply(self : Step, state : State) -> Unit {
   match self {
     Put(key, value) => state_put(state, key, value)
     Delete(key) => state_delete(state, key)
+    Batch(ops) =>
+      for op in ops {
+        apply_wal_op(state, op)
+      }
     Flush => ()
   }
 }
