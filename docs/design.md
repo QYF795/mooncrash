@@ -53,7 +53,7 @@ MoonCrash 的目标不是“重放 WAL 后没有报错”，而是检查以下�
 `WalStore` 是 harness 的参考对象，不是要替代生产存储的引擎。
 
 - WAL 文件固定叫 `wal`。
-- 一个 record 携带一个原子提交（v0.1 的 workload 为单操作；`encode_record` 已支持批量）。
+- 一个 record 携带一个原子提交。`Put` / `Delete` 是单操作提交；`Step::Batch` 把多个 `WalOp` 放进同一条记录。
 - 记录 = `MCR1` + payload 长度 + `crc32(payload)` + payload；整数小端。
 - payload = op 数量 + 若干 `(kind, key_len, value_len, key, value)`，key/value 为 UTF-8。
 - `scan_wal` 只应用完整、长度合法、CRC 正确、payload 可解码的帧；第一个失败帧及其后所有字节停止。
@@ -85,10 +85,17 @@ Expected 是调用者可见的逻辑 KV：
 
 - `Put(k,v)`：设置；
 - `Delete(k)`：删除；
+- `Batch(ops)`：按数组顺序把多个 `WalOp` 应用到 expected state，但对 WAL 只写一条 record。崩溃边界只在 `Batch` 返回后存在，记录中途不可见；
 - `Flush`：不改逻辑状态；
 - 每一步返回后立即算 acknowledged；随后在该边界崩溃检查恢复状态。
 
 `first_difference` 按字典序给出第一个问题：缺 key、值不匹配或意外 key。期望状态与恢复状态都按 `String::lexical_compare` 排序，避免插入顺序影响正确性判断。
+
+### 确定性生成的 workload
+
+`generated_workload(seed, length)` 使用 xorshift32，从 32 位 seed 生成 Put / Delete / Flush / 原子 Batch。最后一步固定为 `Put("tail", seed)`，因此 `NoSync` 必在最后一个已返回边界被检出。`stress_test.mbt` 中还固定了 seed=1、length=24 的逐行 golden 文本，在 wasm / wasm-gc / js / native 四个目标上比较，防止不同后端生成不同脚本。
+
+`stress` CLI 对 seed 1..32、每个 24 步运行 safe 与 NoSync 两个 campaign；这不增加新的安全证明，只是扩大有限测试覆盖面，并持续检验“负对照必须被抓到”。
 
 ## Torn-tail check 的边界
 

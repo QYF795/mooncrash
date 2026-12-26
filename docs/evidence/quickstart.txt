@@ -1,0 +1,5 @@
+﻿safe: sync_each: 6/6 crash points passed, 0 failed
+negative control: no_sync: 2/6 crash points passed, 4 failed
+torn_tail: 138/138 byte-prefix cuts recover to a legal state, 0 rejected
+first lost write: missing alpha=1
+QUICKSTART: PASS

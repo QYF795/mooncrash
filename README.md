@@ -4,7 +4,7 @@
 
 ![CI](https://github.com/QYF795/mooncrash/actions/workflows/stable_check.yml/badge.svg)
 
-> 状态：**0.1.0 · 初审可提交版本**。核心闭环已经可运行、可测试、可复现；它目前刻意只覆盖参考 WAL，不把“框架能跑”说成“已经适配所有存储引擎”。
+> 状态：**0.1.1 · 初审可提交版本**。核心闭环已经可运行、可测试、可复现；它目前刻意只覆盖参考 WAL，不把“框架能跑”说成“已经适配所有存储引擎”。
 
 ## 60 秒复核
 
@@ -14,6 +14,8 @@
 moon test --target all --deny-warn
 moon run cmd/main --target wasm-gc -- selftest
 moon run cmd/main --target wasm-gc -- demo
+moon run cmd/main --target wasm-gc -- stress
+moon run examples/quickstart --target wasm-gc
 ```
 
 `selftest` 在当前初始版本上的输出：
@@ -39,6 +41,25 @@ shrink: 8 -> 1 steps in 9 trials
 VERDICT: PASS
 ```
 
+`stress` 用 32 个 seed、每个 24 步验证更广的输入空间：
+
+```text
+MoonCrash stress
+seeds: 32, steps per seed: 24
+safe campaigns: 32/32 (800 crash points, 0 failed)
+no-sync negative controls detected at last boundary: 32/32
+STRESS: PASS
+```
+
+`examples/quickstart` 是独立可运行的最小示例（含一个原子 `Batch`）：
+
+```text
+safe: sync_each: 6/6 crash points passed, 0 failed
+negative control: no_sync: 2/6 crash points passed, 4 failed
+torn_tail: 138/138 byte-prefix cuts recover to a legal state, 0 rejected
+QUICKSTART: PASS
+```
+
 其中一个被故意做错的反例是 `no_sync`：写入已经返回给调用者，但没有 `fsync`；在下一个崩溃点，恢复结果缺少已确认的 `alpha=1`。MoonCrash 必须能抓住它，否则“通过”没有意义。
 
 ## 它补什么缺口
@@ -62,12 +83,15 @@ MoonBit 已经有一批可用的存储、WAL 和协议组件；许多项目会�
 |---|---|---|
 | 确定性文件系统模型 | 已完成 | `write/truncate/create/remove/rename` 与 `sync_file/sync_dir/crash_image`；4 个 `CrashFs` 行为测试 |
 | 参考 WAL | 已完成 | 单记录 = 一个原子提交；CRC32；`sync_each` / `no_sync` 两种策略 |
+| 原子批处理 | 已完成 | `Step::Batch` 将多个 Put/Delete 放入同一条 checksum 记录；跨边界全有或全无 |
 | 崩溃点枚举 | 已完成 | 初始边界 + 8 步 workload 的每个返回边界，共 9 个检查点 |
 | 恢复 oracle | 已完成 | 可见状态必须先按 key 规范排序；逐 key 比较并给出首个差异 |
 | 负对照 | 已完成 | `no_sync` 被拒绝：2/9 通过、7 失败，首个失败是 `missing alpha=1` |
 | 撕裂尾扫描 | 已完成 | 215 个字节前缀全部落回合法前缀状态，0 rejected |
 | 失败最小化 | 已完成 | 8 步缩到 1 步：`put delta=4`，9 次重跑 |
 | 机器可读报告 | 已完成 | `--json` 输出 campaign / torn-tail / shrink 报告 |
+| 确定性生成 workload | 已完成 | xorshift32 按 seed 生成；32 个 seed × 24 步；safe 32/32，负对照检出 32/32 |
+| 可运行快速上手 | 已完成 | `examples/quickstart`：含批量提交、安全与不安全对比、torn-tail；自证 `QUICKSTART: PASS` |
 | 真实存储引擎 adapter | 未开始 | v0.2：先适配 regolith，再接受第二个独立引擎 |
 | 调用内故障注入 | 未开始 | 当前语义是“第 k 步已返回后崩溃”，不声称覆盖函数执行中间 |
 
@@ -76,7 +100,7 @@ MoonBit 已经有一批可用的存储、WAL 和协议组件；许多项目会�
 ## 架构
 
 ```text
-workload: Put / Delete / Flush
+workload: Put / Delete / Batch / Flush
             │
             ▼
    WalStore ────────► CrashFs
@@ -104,7 +128,7 @@ workload: Put / Delete / Flush
 | [`wal.mbt`](wal.mbt) | `MCR1` 记录格式、CRC32、前缀扫描、reference `WalStore` |
 | [`campaign.mbt`](campaign.mbt) | 枚举崩溃边界、恢复检查、torn-tail 扫描、1-minimal shrinker |
 | [`report.mbt`](report.mbt) | 文本 / JSON 报告，以及最小脚本输出 |
-| [`cmd/main/main.mbt`](cmd/main/main.mbt) | 可运行 CLI：`selftest` / `demo` / `torn` / `shrink` |
+| [`cmd/main/main.mbt`](cmd/main/main.mbt) | 可运行 CLI：`selftest` / `demo` / `torn` / `shrink` / `stress` |
 
 ## 关键语义（避免“绿了但测错东西”）
 
@@ -149,7 +173,8 @@ println(negative_control.to_json())
 
 ## 路线图
 
-- **v0.1（本提交）**：可运行闭环、内置负对照、可复现报告、初审材料。
+- **v0.1**：可运行闭环、内置负对照、可复现报告、初审材料。
+- **v0.1.1（本提交）**：原子批处理 step、seeded workload 与 `stress`、quickstart、JSON/畸形输入测试。
 - **v0.2**：`CrashFs` 上加入调用内/部分写入的崩溃计划；提供真实落盘 adapter，并对 regolith 或另一个独立 MoonBit 存储实现接入；保持 `NoSync` 和缺失 `sync_dir` 两类负对照。
 - **v1.0**：稳定报告 schema、可复用的 storage adapter 接口、自动识别已确认状态的约定、CI action/失败 fixture 导出。
 

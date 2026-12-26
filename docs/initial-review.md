@@ -26,11 +26,13 @@ MoonBit 已经有一批存储、WAL 和 KV 实现，但“正常重开能读回�
 
 ## 当前已经可运行（不是只写方案）
 
-- `moon test --target all --deny-warn`：11 个测试在 wasm / wasm-gc / js / native 四个后端全部通过。
+- `moon test --target all --deny-warn`：19 个测试在 wasm / wasm-gc / js / native 四个后端全部通过（共 76 次 target-test 运行）。
 - `selftest`：5 个硬断言全部 PASS，含“负对照必须被拒”。
 - 8 步 showcase workload，9 个边界：安全策略 9/9 pass；`NoSync` 2/9 pass、7 fail，首个失败为 boundary 1 `missing alpha=1`。
 - torn-tail 215/215 个字节前缀均恢复为合法前缀状态。
 - shrink 将 8 步失败 workload 缩为 1 步（`put delta=4`），9 次重跑。
+- 原子 `Batch`、确定性 workload 生成与 `stress`：32 个 seed × 24 步，safe 32/32 通过（800 个边界，0 failed），NoSync 32/32 在最后边界被检出。
+- `examples/quickstart` 可直接运行并通过（safe 6/6，NoSync 2/6，torn-tail 138/138）。
 
 ## 为什么一个月内能交付
 

@@ -18,16 +18,19 @@ moon test --target all --deny-warn
 结果：
 
 ```text
-Total tests: 11, passed: 11, failed: 0. [wasm]
-Total tests: 11, passed: 11, failed: 0. [wasm-gc]
-Total tests: 11, passed: 11, failed: 0. [js]
-Total tests: 11, passed: 11, failed: 0. [native]
+Total tests: 19, passed: 19, failed: 0. [wasm]
+Total tests: 19, passed: 19, failed: 0. [wasm-gc]
+Total tests: 19, passed: 19, failed: 0. [js]
+Total tests: 19, passed: 19, failed: 0. [native]
 ```
 
-共 44 个 target-test 通过。测试分为：
+共 76 个 target-test 通过。测试分为：
 
 - `crashfs_test.mbt`（4 个）：未同步写入丢失、`sync_file`、目录屏障、rename/remove/recreate、truncate 与零扩展。
-- `wal_test.mbt`（7 个）：记录 round trip、截断/改字节/垃圾尾都不应用失败帧、安全策略通过、负对照被拒、flush 后的 catch-up、torn-tail 全前缀、shrink、JSON 报告字段。
+- `wal_test.mbt`（8 个）：记录 round trip、原子 `Batch`、截断/改字节/垃圾尾都不应用失败帧、安全策略通过、负对照被拒、flush 后的 catch-up、torn-tail 全前缀、shrink、JSON 报告字段。
+- `stress_test.mbt`（3 个）：seed 确定性与步骤种类齐全；seed 1 的逐行 golden 输出；32 个 seed 的 safe campaign 全过、NoSync 在最后边界必被检出。
+- `report_wbtest.mbt`（2 个）：campaign/torn-tail/shrink JSON 用标准库 `@json.parse` 重新解析并核对字段。
+- `robustness_test.mbt`（2 个）：超大 payload 长度停在帧头；64 组伪随机字节不产生有效记录。
 
 ## 2. 内建自检（需要全部 PASS）
 
@@ -65,6 +68,24 @@ moon run cmd/main --target wasm-gc -- demo --json
 | shrink | 8 → 1 steps，9 trials，结果 `put delta=4` |
 
 `demo --json` 包含 `mooncrash.demo.v1`、安全的 campaign、负对照 campaign、torn-tail 与 shrink 结果。所有数字均来自本次实际运行，不是 README 手填。
+
+## 3.1 确定性与规模补充验证
+
+```bash
+moon run cmd/main --target wasm-gc -- stress
+moon run examples/quickstart --target wasm-gc
+```
+
+`stress` 固定使用 seed 1..32、每个 24 步；每一步都可能生成 Put、Delete、Flush 或一个原子 Batch，最后一步固定为 Put（保证 NoSync 负对照在最后边界必被检出）。
+
+| 指标 | 值 |
+|---|---|
+| 安全 campaign | 32/32 通过 |
+| 安全崩溃边界检查 | 800 个，0 failed |
+| NoSync 负对照在最后边界检出 | 32/32 |
+| 同一 seed 的结果 | 跨 wasm-gc / js / native 一致（由 `stress_test.mbt` 在 `--target all` 下验证） |
+
+独立 quickstart 结束打印 `QUICKSTART: PASS`：safe 6/6、NoSync 2/6、torn-tail 138/138。
 
 ## 4. 负对照是有意设计，不是实现失败
 

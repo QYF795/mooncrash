@@ -1,0 +1,9 @@
+﻿{
+  "schema": "mooncrash.stress.v1",
+  "seeds": 32,
+  "steps_per_seed": 24,
+  "safe_campaigns_passed": 32,
+  "negative_controls_caught": 32,
+  "safe_points_checked": 800,
+  "ok": true
+}

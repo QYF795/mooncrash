@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.1.1 — 2026-12-27
+
+### Added
+
+- `Step::Batch`: several `WalOp`s in one atomic WAL record and one crash boundary.
+- `generated_workload(seed, length)`: deterministic xorshift32 workload generator mixing Put, Delete, Batch and Flush.
+- `stress` CLI: 32 seeds × 24 steps, 800 safe boundary checks, all NoSync controls caught at the last boundary.
+- `examples/quickstart`: standalone runnable example (safe vs NoSync plus torn-tail) printing `QUICKSTART: PASS`.
+- JSON report tests using the core `@json.parse` parser and malformed/oversized-frame robustness tests.
+- Cross-backend golden test for generated seed 1.
+
+### Changed
+
+- Test count: 19 tests on each of four targets (76 target-test runs).
+- Documentation updated for batches, seed determinism, stress numbers, and the runnable example.
+
 ## 0.1.0 — 2026-12-27
 
 First initial-review-ready cut.
