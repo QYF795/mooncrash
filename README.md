@@ -182,6 +182,7 @@ println(negative_control.to_json())
 
 - [初审申报文案（可直接粘贴）](docs/initial-review.md)
 - [设计与边界](docs/design.md)
+- [真实存储 adapter 契约（v0.2 设计）](docs/adapter-contract.md)
 - [验收记录](docs/acceptance.md)
 - [变更记录](CHANGELOG.md)
 - 许可证：[Apache-2.0](LICENSE)
