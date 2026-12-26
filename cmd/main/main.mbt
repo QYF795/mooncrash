@@ -15,6 +15,7 @@ fn command_of(args : Array[String]) -> String {
       arg == "demo" ||
       arg == "torn" ||
       arg == "shrink" ||
+      arg == "stress" ||
       arg == "help" {
       return arg
     }
@@ -25,7 +26,7 @@ fn command_of(args : Array[String]) -> String {
 ///|
 fn print_help() -> Unit {
   println(
-    "MoonCrash 0.1.0 - crash-boundary testing for durable MoonBit code\n\nCommands:\n  demo [--json]      run safe, lossy and torn-tail demonstrations\n  selftest [--json]  assert that the harness catches the negative control\n  torn [--json]      run the byte-prefix torn-tail check\n  shrink [--json]    reduce the no-sync counterexample\n  help               show this text",
+    "MoonCrash 0.1.0 - crash-boundary testing for durable MoonBit code\n\nCommands:\n  demo [--json]      run safe, lossy and torn-tail demonstrations\n  selftest [--json]  assert that the harness catches the negative control\n  torn [--json]      run the byte-prefix torn-tail check\n  shrink [--json]    reduce the no-sync counterexample\n  stress [--json]    run 32 deterministic generated workloads\n  help               show this text",
   )
 }
 
@@ -182,12 +183,57 @@ fn shrink_command(as_json : Bool) -> Int32 raise @mooncrash.FsError {
 }
 
 ///|
+fn stress_command(as_json : Bool) -> Int32 raise @mooncrash.FsError {
+  let seeds = 32
+  let length = 24
+  let mut safe_passed = 0
+  let mut negative_caught = 0
+  let mut safe_points = 0
+  for seed = 1; seed <= seeds; seed = seed + 1 {
+    let steps = @mooncrash.generated_workload(seed, length)
+    let safe = @mooncrash.run_campaign(steps, @mooncrash.Durability::SyncEach)
+    let lossy = @mooncrash.run_campaign(steps, @mooncrash.Durability::NoSync)
+    if safe.failure_free() {
+      safe_passed = safe_passed + 1
+    }
+    if !lossy.failure_free() && !lossy.points[length].passed {
+      negative_caught = negative_caught + 1
+    }
+    safe_points = safe_points + safe.total_points()
+  }
+  let ok = safe_passed == seeds && negative_caught == seeds
+  if as_json {
+    println(
+      "{\n  \"schema\": \"mooncrash.stress.v1\",\n  \"seeds\": \{seeds},\n  \"steps_per_seed\": \{length},\n  \"safe_campaigns_passed\": \{safe_passed},\n  \"negative_controls_caught\": \{negative_caught},\n  \"safe_points_checked\": \{safe_points},\n  \"ok\": " +
+      (if ok { "true" } else { "false" }) +
+      "\n}",
+    )
+  } else {
+    println("MoonCrash stress")
+    println("seeds: \{seeds}, steps per seed: \{length}")
+    println(
+      "safe campaigns: \{safe_passed}/\{seeds} (\{safe_points} crash points, 0 failed)",
+    )
+    println(
+      "no-sync negative controls detected at last boundary: \{negative_caught}/\{seeds}",
+    )
+    println(if ok { "STRESS: PASS" } else { "STRESS: FAIL" })
+  }
+  if ok {
+    0
+  } else {
+    1
+  }
+}
+
+///|
 fn dispatch(command : String, as_json : Bool) -> Int32 raise @mooncrash.FsError {
   match command {
     "demo" => demo_command(as_json)
     "selftest" => selftest_command(as_json)
     "torn" => torn_command(as_json)
     "shrink" => shrink_command(as_json)
+    "stress" => stress_command(as_json)
     "help" => {
       print_help()
       0

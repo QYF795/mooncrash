@@ -187,3 +187,49 @@ pub fn showcase_workload() -> Array[Step] {
     Step::Put("delta", "4"),
   ]
 }
+
+///|
+fn xorshift32(state : UInt32) -> UInt32 {
+  let mut x = state
+  x = x ^ (x << 13)
+  x = x ^ (x >> 17)
+  x = x ^ (x << 5)
+  x
+}
+
+///|
+/// Generate a deterministic workload from a 32-bit seed. The xorshift32 state
+/// evolves only through the seed, so every MoonBit backend produces the same
+/// step sequence for the same arguments.
+///
+/// The body mixes `Put`, `Delete`, `Batch` and `Flush`. The final step is
+/// always a `Put` after every preceding step, which guarantees that a store
+/// policy which never syncs cannot accidentally pass the generated workload.
+pub fn generated_workload(seed : Int32, length : Int32) -> Array[Step] {
+  let steps : Array[Step] = []
+  if length <= 0 {
+    return steps
+  }
+  let keys : Array[String] = ["alpha", "beta", "gamma", "delta", "epsilon"]
+  let mut state = seed.reinterpret_as_uint() ^ 0x9E3779B9U
+  for _i = 0; _i < length - 1; _i = _i + 1 {
+    state = xorshift32(state)
+    let choice = (state % 10U).reinterpret_as_int()
+    state = xorshift32(state)
+    let key = keys[(state % 5U).reinterpret_as_int()]
+    state = xorshift32(state)
+    let value = (state % 1000U).reinterpret_as_int().to_string()
+    if choice < 5 {
+      steps.push(Step::Put(key, value))
+    } else if choice < 8 {
+      steps.push(Step::Delete(key))
+    } else if choice == 8 {
+      steps.push(Step::Flush)
+    } else {
+      let other = keys[(state % 5U).reinterpret_as_int()]
+      steps.push(Step::Batch([WalOp::Set(key, value), WalOp::Remove(other)]))
+    }
+  }
+  steps.push(Step::Put("tail", seed.to_string()))
+  steps
+}
