@@ -1,0 +1,137 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "QYF795/mooncrash"
+
+// Values
+pub fn crc32(BytesView) -> UInt32
+
+pub fn encode_record(Array[WalOp]) -> Bytes
+
+pub fn minimize_workload(Array[Step], Durability) -> ShrinkResult raise FsError
+
+pub fn recover_wal_image(Array[(String, Bytes)]) -> Array[(String, String)]
+
+pub fn run_campaign(Array[Step], Durability) -> Campaign raise FsError
+
+pub fn scan_wal(BytesView) -> ScanResult
+
+pub fn showcase_workload() -> Array[Step]
+
+pub fn steps_script(Array[Step]) -> String
+
+pub fn torn_tail_report(Array[Step]) -> TornReport raise FsError
+
+// Errors
+pub(all) suberror FsError {
+  NotFound(String)
+  AlreadyExists(String)
+  InvalidWrite(String)
+}
+
+// Types and methods
+pub(all) struct Campaign {
+  mode : Durability
+  total_steps : Int32
+  points : Array[CrashPoint]
+}
+pub fn Campaign::failed_points(Self) -> Int32
+pub fn Campaign::failure_free(Self) -> Bool
+pub fn Campaign::first_failure(Self) -> CrashPoint?
+pub fn Campaign::passed_points(Self) -> Int32
+pub fn Campaign::summary(Self) -> String
+pub fn Campaign::to_json(Self) -> String
+pub fn Campaign::to_text(Self) -> String
+pub fn Campaign::total_points(Self) -> Int32
+
+pub struct CrashFs {
+  mut next_id : Int32
+  mut files : Array[File]
+  mut durable_entries : Array[(String, Int32)]
+  durable_content : Array[(Int32, Bytes)]
+}
+pub fn CrashFs::crash_image(Self) -> Array[(String, Bytes)]
+pub fn CrashFs::create(Self, String) -> Unit raise FsError
+pub fn CrashFs::empty() -> Self
+pub fn CrashFs::exists(Self, String) -> Bool
+pub fn CrashFs::new(Array[(String, Bytes)]) -> Self
+pub fn CrashFs::read(Self, String) -> Bytes raise FsError
+pub fn CrashFs::remove(Self, String) -> Unit raise FsError
+pub fn CrashFs::rename(Self, String, String) -> Unit raise FsError
+pub fn CrashFs::sync_dir(Self) -> Unit
+pub fn CrashFs::sync_file(Self, String) -> Unit raise FsError
+pub fn CrashFs::truncate(Self, String, Int32) -> Unit raise FsError
+pub fn CrashFs::write(Self, String, Int32, Bytes) -> Unit raise FsError
+
+pub(all) struct CrashPoint {
+  step : Int32
+  passed : Bool
+  detail : String?
+  expected : Array[(String, String)]
+  actual : Array[(String, String)]
+}
+
+pub(all) enum Durability {
+  SyncEach
+  NoSync
+}
+pub fn Durability::label(Self) -> String
+
+pub struct File {
+  path : String
+  id : Int32
+  mut data : Bytes
+}
+
+pub(all) struct ScanResult {
+  records : Int32
+  valid_bytes : Int32
+  state : Array[(String, String)]
+}
+
+pub(all) struct ShrinkResult {
+  original_steps : Int32
+  minimal_steps : Int32
+  trials : Int32
+  reduced : Bool
+  steps : Array[Step]
+}
+pub fn ShrinkResult::summary(Self) -> String
+pub fn ShrinkResult::to_json(Self) -> String
+pub fn ShrinkResult::to_text(Self) -> String
+
+pub(all) enum Step {
+  Put(String, String)
+  Delete(String)
+  Flush
+}
+pub fn Step::describe(Self) -> String
+
+pub(all) struct TornReport {
+  total_cuts : Int32
+  accepted : Int32
+  rejected : Int32
+  first_rejected : Int32?
+}
+pub fn TornReport::failure_free(Self) -> Bool
+pub fn TornReport::summary(Self) -> String
+pub fn TornReport::to_json(Self) -> String
+
+pub(all) enum WalOp {
+  Set(String, String)
+  Remove(String)
+}
+pub fn WalOp::describe(Self) -> String
+
+pub(all) struct WalStore {
+  fs : CrashFs
+  mode : Durability
+}
+pub fn WalStore::commit(Self, Array[WalOp]) -> Unit raise FsError
+pub fn WalStore::create(Durability) -> Self
+pub fn WalStore::flush(Self) -> Unit raise FsError
+pub fn WalStore::image(Self) -> Array[(String, Bytes)]
+pub fn WalStore::recover(Self) -> Array[(String, String)] raise FsError
+pub fn WalStore::wal_bytes(Self) -> Bytes raise FsError
+
+// Type aliases
+
+// Traits

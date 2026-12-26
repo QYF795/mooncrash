@@ -1,0 +1,6 @@
+import {
+  "QYF795/mooncrash",
+  "moonbitlang/core/env",
+}
+
+pkgtype(kind: "executable")
