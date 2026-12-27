@@ -1,13 +1,19 @@
-﻿{
-"schema": "mooncrash.demo.v1",
+{
+"schema": "mooncrash.demo.v2",
 "verdict_ok": true,
 "safe": {
-  "schema": "mooncrash.campaign.v1",
+  "schema": "mooncrash.campaign.v2",
   "mode": "sync_each",
   "total_steps": 8,
-  "total_points": 9,
-  "passed_points": 9,
-  "failed_points": 0,
+  "boundary_total": 9,
+  "boundary_passed": 9,
+  "boundary_failed": 0,
+  "in_flight_total": 15,
+  "in_flight_passed": 15,
+  "in_flight_failed": 0,
+  "total_checks": 24,
+  "passed_checks": 24,
+  "failed_checks": 0,
   "failure_free": true,
   "points": [
     {
@@ -185,15 +191,452 @@
         }
       ]
     }
+  ],
+  "in_flight_points": [
+    {
+      "step": 1,
+      "operation": 1,
+      "passed": true,
+      "detail": null,
+      "expected_before": [],
+      "expected_after": [
+        {
+          "key": "alpha",
+          "value": "1"
+        }
+      ],
+      "actual": []
+    },
+    {
+      "step": 1,
+      "operation": 2,
+      "passed": true,
+      "detail": null,
+      "expected_before": [],
+      "expected_after": [
+        {
+          "key": "alpha",
+          "value": "1"
+        }
+      ],
+      "actual": [
+        {
+          "key": "alpha",
+          "value": "1"
+        }
+      ]
+    },
+    {
+      "step": 2,
+      "operation": 1,
+      "passed": true,
+      "detail": null,
+      "expected_before": [
+        {
+          "key": "alpha",
+          "value": "1"
+        }
+      ],
+      "expected_after": [
+        {
+          "key": "alpha",
+          "value": "1"
+        },
+        {
+          "key": "beta",
+          "value": "2"
+        }
+      ],
+      "actual": [
+        {
+          "key": "alpha",
+          "value": "1"
+        }
+      ]
+    },
+    {
+      "step": 2,
+      "operation": 2,
+      "passed": true,
+      "detail": null,
+      "expected_before": [
+        {
+          "key": "alpha",
+          "value": "1"
+        }
+      ],
+      "expected_after": [
+        {
+          "key": "alpha",
+          "value": "1"
+        },
+        {
+          "key": "beta",
+          "value": "2"
+        }
+      ],
+      "actual": [
+        {
+          "key": "alpha",
+          "value": "1"
+        },
+        {
+          "key": "beta",
+          "value": "2"
+        }
+      ]
+    },
+    {
+      "step": 3,
+      "operation": 1,
+      "passed": true,
+      "detail": null,
+      "expected_before": [
+        {
+          "key": "alpha",
+          "value": "1"
+        },
+        {
+          "key": "beta",
+          "value": "2"
+        }
+      ],
+      "expected_after": [
+        {
+          "key": "alpha",
+          "value": "11"
+        },
+        {
+          "key": "beta",
+          "value": "2"
+        }
+      ],
+      "actual": [
+        {
+          "key": "alpha",
+          "value": "1"
+        },
+        {
+          "key": "beta",
+          "value": "2"
+        }
+      ]
+    },
+    {
+      "step": 3,
+      "operation": 2,
+      "passed": true,
+      "detail": null,
+      "expected_before": [
+        {
+          "key": "alpha",
+          "value": "1"
+        },
+        {
+          "key": "beta",
+          "value": "2"
+        }
+      ],
+      "expected_after": [
+        {
+          "key": "alpha",
+          "value": "11"
+        },
+        {
+          "key": "beta",
+          "value": "2"
+        }
+      ],
+      "actual": [
+        {
+          "key": "alpha",
+          "value": "11"
+        },
+        {
+          "key": "beta",
+          "value": "2"
+        }
+      ]
+    },
+    {
+      "step": 4,
+      "operation": 1,
+      "passed": true,
+      "detail": null,
+      "expected_before": [
+        {
+          "key": "alpha",
+          "value": "11"
+        },
+        {
+          "key": "beta",
+          "value": "2"
+        }
+      ],
+      "expected_after": [
+        {
+          "key": "alpha",
+          "value": "11"
+        }
+      ],
+      "actual": [
+        {
+          "key": "alpha",
+          "value": "11"
+        },
+        {
+          "key": "beta",
+          "value": "2"
+        }
+      ]
+    },
+    {
+      "step": 4,
+      "operation": 2,
+      "passed": true,
+      "detail": null,
+      "expected_before": [
+        {
+          "key": "alpha",
+          "value": "11"
+        },
+        {
+          "key": "beta",
+          "value": "2"
+        }
+      ],
+      "expected_after": [
+        {
+          "key": "alpha",
+          "value": "11"
+        }
+      ],
+      "actual": [
+        {
+          "key": "alpha",
+          "value": "11"
+        }
+      ]
+    },
+    {
+      "step": 5,
+      "operation": 1,
+      "passed": true,
+      "detail": null,
+      "expected_before": [
+        {
+          "key": "alpha",
+          "value": "11"
+        }
+      ],
+      "expected_after": [
+        {
+          "key": "alpha",
+          "value": "11"
+        }
+      ],
+      "actual": [
+        {
+          "key": "alpha",
+          "value": "11"
+        }
+      ]
+    },
+    {
+      "step": 6,
+      "operation": 1,
+      "passed": true,
+      "detail": null,
+      "expected_before": [
+        {
+          "key": "alpha",
+          "value": "11"
+        }
+      ],
+      "expected_after": [
+        {
+          "key": "alpha",
+          "value": "11"
+        },
+        {
+          "key": "gamma",
+          "value": "3"
+        }
+      ],
+      "actual": [
+        {
+          "key": "alpha",
+          "value": "11"
+        }
+      ]
+    },
+    {
+      "step": 6,
+      "operation": 2,
+      "passed": true,
+      "detail": null,
+      "expected_before": [
+        {
+          "key": "alpha",
+          "value": "11"
+        }
+      ],
+      "expected_after": [
+        {
+          "key": "alpha",
+          "value": "11"
+        },
+        {
+          "key": "gamma",
+          "value": "3"
+        }
+      ],
+      "actual": [
+        {
+          "key": "alpha",
+          "value": "11"
+        },
+        {
+          "key": "gamma",
+          "value": "3"
+        }
+      ]
+    },
+    {
+      "step": 7,
+      "operation": 1,
+      "passed": true,
+      "detail": null,
+      "expected_before": [
+        {
+          "key": "alpha",
+          "value": "11"
+        },
+        {
+          "key": "gamma",
+          "value": "3"
+        }
+      ],
+      "expected_after": [
+        {
+          "key": "gamma",
+          "value": "3"
+        }
+      ],
+      "actual": [
+        {
+          "key": "alpha",
+          "value": "11"
+        },
+        {
+          "key": "gamma",
+          "value": "3"
+        }
+      ]
+    },
+    {
+      "step": 7,
+      "operation": 2,
+      "passed": true,
+      "detail": null,
+      "expected_before": [
+        {
+          "key": "alpha",
+          "value": "11"
+        },
+        {
+          "key": "gamma",
+          "value": "3"
+        }
+      ],
+      "expected_after": [
+        {
+          "key": "gamma",
+          "value": "3"
+        }
+      ],
+      "actual": [
+        {
+          "key": "gamma",
+          "value": "3"
+        }
+      ]
+    },
+    {
+      "step": 8,
+      "operation": 1,
+      "passed": true,
+      "detail": null,
+      "expected_before": [
+        {
+          "key": "gamma",
+          "value": "3"
+        }
+      ],
+      "expected_after": [
+        {
+          "key": "delta",
+          "value": "4"
+        },
+        {
+          "key": "gamma",
+          "value": "3"
+        }
+      ],
+      "actual": [
+        {
+          "key": "gamma",
+          "value": "3"
+        }
+      ]
+    },
+    {
+      "step": 8,
+      "operation": 2,
+      "passed": true,
+      "detail": null,
+      "expected_before": [
+        {
+          "key": "gamma",
+          "value": "3"
+        }
+      ],
+      "expected_after": [
+        {
+          "key": "delta",
+          "value": "4"
+        },
+        {
+          "key": "gamma",
+          "value": "3"
+        }
+      ],
+      "actual": [
+        {
+          "key": "delta",
+          "value": "4"
+        },
+        {
+          "key": "gamma",
+          "value": "3"
+        }
+      ]
+    }
   ]
 },
 "negative_control": {
-  "schema": "mooncrash.campaign.v1",
+  "schema": "mooncrash.campaign.v2",
   "mode": "no_sync",
   "total_steps": 8,
-  "total_points": 9,
-  "passed_points": 2,
-  "failed_points": 7,
+  "boundary_total": 9,
+  "boundary_passed": 2,
+  "boundary_failed": 7,
+  "in_flight_total": 8,
+  "in_flight_passed": 3,
+  "in_flight_failed": 5,
+  "total_checks": 17,
+  "passed_checks": 5,
+  "failed_checks": 12,
   "failure_free": false,
   "points": [
     {
@@ -335,6 +778,539 @@
         }
       ]
     }
+  ],
+  "in_flight_points": [
+    {
+      "step": 1,
+      "operation": 1,
+      "passed": true,
+      "detail": null,
+      "expected_before": [],
+      "expected_after": [
+        {
+          "key": "alpha",
+          "value": "1"
+        }
+      ],
+      "actual": []
+    },
+    {
+      "step": 2,
+      "operation": 1,
+      "passed": false,
+      "detail": "in-flight discontinuity (vs before: missing alpha=1; vs after: missing alpha=1)",
+      "expected_before": [
+        {
+          "key": "alpha",
+          "value": "1"
+        }
+      ],
+      "expected_after": [
+        {
+          "key": "alpha",
+          "value": "1"
+        },
+        {
+          "key": "beta",
+          "value": "2"
+        }
+      ],
+      "actual": []
+    },
+    {
+      "step": 3,
+      "operation": 1,
+      "passed": false,
+      "detail": "in-flight discontinuity (vs before: missing alpha=1; vs after: missing alpha=11)",
+      "expected_before": [
+        {
+          "key": "alpha",
+          "value": "1"
+        },
+        {
+          "key": "beta",
+          "value": "2"
+        }
+      ],
+      "expected_after": [
+        {
+          "key": "alpha",
+          "value": "11"
+        },
+        {
+          "key": "beta",
+          "value": "2"
+        }
+      ],
+      "actual": []
+    },
+    {
+      "step": 4,
+      "operation": 1,
+      "passed": false,
+      "detail": "in-flight discontinuity (vs before: missing alpha=11; vs after: missing alpha=11)",
+      "expected_before": [
+        {
+          "key": "alpha",
+          "value": "11"
+        },
+        {
+          "key": "beta",
+          "value": "2"
+        }
+      ],
+      "expected_after": [
+        {
+          "key": "alpha",
+          "value": "11"
+        }
+      ],
+      "actual": []
+    },
+    {
+      "step": 5,
+      "operation": 1,
+      "passed": true,
+      "detail": null,
+      "expected_before": [
+        {
+          "key": "alpha",
+          "value": "11"
+        }
+      ],
+      "expected_after": [
+        {
+          "key": "alpha",
+          "value": "11"
+        }
+      ],
+      "actual": [
+        {
+          "key": "alpha",
+          "value": "11"
+        }
+      ]
+    },
+    {
+      "step": 6,
+      "operation": 1,
+      "passed": true,
+      "detail": null,
+      "expected_before": [
+        {
+          "key": "alpha",
+          "value": "11"
+        }
+      ],
+      "expected_after": [
+        {
+          "key": "alpha",
+          "value": "11"
+        },
+        {
+          "key": "gamma",
+          "value": "3"
+        }
+      ],
+      "actual": [
+        {
+          "key": "alpha",
+          "value": "11"
+        }
+      ]
+    },
+    {
+      "step": 7,
+      "operation": 1,
+      "passed": false,
+      "detail": "in-flight discontinuity (vs before: missing gamma=3; vs after: missing gamma=3)",
+      "expected_before": [
+        {
+          "key": "alpha",
+          "value": "11"
+        },
+        {
+          "key": "gamma",
+          "value": "3"
+        }
+      ],
+      "expected_after": [
+        {
+          "key": "gamma",
+          "value": "3"
+        }
+      ],
+      "actual": [
+        {
+          "key": "alpha",
+          "value": "11"
+        }
+      ]
+    },
+    {
+      "step": 8,
+      "operation": 1,
+      "passed": false,
+      "detail": "in-flight discontinuity (vs before: missing gamma=3; vs after: missing delta=4)",
+      "expected_before": [
+        {
+          "key": "gamma",
+          "value": "3"
+        }
+      ],
+      "expected_after": [
+        {
+          "key": "delta",
+          "value": "4"
+        },
+        {
+          "key": "gamma",
+          "value": "3"
+        }
+      ],
+      "actual": [
+        {
+          "key": "alpha",
+          "value": "11"
+        }
+      ]
+    }
+  ]
+},
+"split_batch_negative_control": {
+  "schema": "mooncrash.campaign.v2",
+  "mode": "split_batch",
+  "total_steps": 3,
+  "boundary_total": 4,
+  "boundary_passed": 4,
+  "boundary_failed": 0,
+  "in_flight_total": 8,
+  "in_flight_passed": 5,
+  "in_flight_failed": 3,
+  "total_checks": 12,
+  "passed_checks": 9,
+  "failed_checks": 3,
+  "failure_free": false,
+  "points": [
+    {
+      "step": 0,
+      "passed": true,
+      "detail": null,
+      "expected": [],
+      "actual": []
+    },
+    {
+      "step": 1,
+      "passed": true,
+      "detail": null,
+      "expected": [
+        {
+          "key": "alpha",
+          "value": "11"
+        },
+        {
+          "key": "beta",
+          "value": "2"
+        }
+      ],
+      "actual": [
+        {
+          "key": "alpha",
+          "value": "11"
+        },
+        {
+          "key": "beta",
+          "value": "2"
+        }
+      ]
+    },
+    {
+      "step": 2,
+      "passed": true,
+      "detail": null,
+      "expected": [
+        {
+          "key": "alpha",
+          "value": "11"
+        },
+        {
+          "key": "beta",
+          "value": "2"
+        }
+      ],
+      "actual": [
+        {
+          "key": "alpha",
+          "value": "11"
+        },
+        {
+          "key": "beta",
+          "value": "2"
+        }
+      ]
+    },
+    {
+      "step": 3,
+      "passed": true,
+      "detail": null,
+      "expected": [
+        {
+          "key": "alpha",
+          "value": "11"
+        },
+        {
+          "key": "gamma",
+          "value": "3"
+        }
+      ],
+      "actual": [
+        {
+          "key": "alpha",
+          "value": "11"
+        },
+        {
+          "key": "gamma",
+          "value": "3"
+        }
+      ]
+    }
+  ],
+  "in_flight_points": [
+    {
+      "step": 1,
+      "operation": 1,
+      "passed": true,
+      "detail": null,
+      "expected_before": [],
+      "expected_after": [
+        {
+          "key": "alpha",
+          "value": "11"
+        },
+        {
+          "key": "beta",
+          "value": "2"
+        }
+      ],
+      "actual": []
+    },
+    {
+      "step": 1,
+      "operation": 2,
+      "passed": false,
+      "detail": "in-flight discontinuity (vs before: unexpected alpha=1; vs after: value mismatch for alpha: expected 11, got 1)",
+      "expected_before": [],
+      "expected_after": [
+        {
+          "key": "alpha",
+          "value": "11"
+        },
+        {
+          "key": "beta",
+          "value": "2"
+        }
+      ],
+      "actual": [
+        {
+          "key": "alpha",
+          "value": "1"
+        }
+      ]
+    },
+    {
+      "step": 1,
+      "operation": 3,
+      "passed": false,
+      "detail": "in-flight discontinuity (vs before: unexpected alpha=1; vs after: value mismatch for alpha: expected 11, got 1)",
+      "expected_before": [],
+      "expected_after": [
+        {
+          "key": "alpha",
+          "value": "11"
+        },
+        {
+          "key": "beta",
+          "value": "2"
+        }
+      ],
+      "actual": [
+        {
+          "key": "alpha",
+          "value": "1"
+        },
+        {
+          "key": "beta",
+          "value": "2"
+        }
+      ]
+    },
+    {
+      "step": 1,
+      "operation": 4,
+      "passed": true,
+      "detail": null,
+      "expected_before": [],
+      "expected_after": [
+        {
+          "key": "alpha",
+          "value": "11"
+        },
+        {
+          "key": "beta",
+          "value": "2"
+        }
+      ],
+      "actual": [
+        {
+          "key": "alpha",
+          "value": "11"
+        },
+        {
+          "key": "beta",
+          "value": "2"
+        }
+      ]
+    },
+    {
+      "step": 2,
+      "operation": 1,
+      "passed": true,
+      "detail": null,
+      "expected_before": [
+        {
+          "key": "alpha",
+          "value": "11"
+        },
+        {
+          "key": "beta",
+          "value": "2"
+        }
+      ],
+      "expected_after": [
+        {
+          "key": "alpha",
+          "value": "11"
+        },
+        {
+          "key": "beta",
+          "value": "2"
+        }
+      ],
+      "actual": [
+        {
+          "key": "alpha",
+          "value": "11"
+        },
+        {
+          "key": "beta",
+          "value": "2"
+        }
+      ]
+    },
+    {
+      "step": 3,
+      "operation": 1,
+      "passed": true,
+      "detail": null,
+      "expected_before": [
+        {
+          "key": "alpha",
+          "value": "11"
+        },
+        {
+          "key": "beta",
+          "value": "2"
+        }
+      ],
+      "expected_after": [
+        {
+          "key": "alpha",
+          "value": "11"
+        },
+        {
+          "key": "gamma",
+          "value": "3"
+        }
+      ],
+      "actual": [
+        {
+          "key": "alpha",
+          "value": "11"
+        },
+        {
+          "key": "beta",
+          "value": "2"
+        }
+      ]
+    },
+    {
+      "step": 3,
+      "operation": 2,
+      "passed": false,
+      "detail": "in-flight discontinuity (vs before: missing beta=2; vs after: missing gamma=3)",
+      "expected_before": [
+        {
+          "key": "alpha",
+          "value": "11"
+        },
+        {
+          "key": "beta",
+          "value": "2"
+        }
+      ],
+      "expected_after": [
+        {
+          "key": "alpha",
+          "value": "11"
+        },
+        {
+          "key": "gamma",
+          "value": "3"
+        }
+      ],
+      "actual": [
+        {
+          "key": "alpha",
+          "value": "11"
+        }
+      ]
+    },
+    {
+      "step": 3,
+      "operation": 3,
+      "passed": true,
+      "detail": null,
+      "expected_before": [
+        {
+          "key": "alpha",
+          "value": "11"
+        },
+        {
+          "key": "beta",
+          "value": "2"
+        }
+      ],
+      "expected_after": [
+        {
+          "key": "alpha",
+          "value": "11"
+        },
+        {
+          "key": "gamma",
+          "value": "3"
+        }
+      ],
+      "actual": [
+        {
+          "key": "alpha",
+          "value": "11"
+        },
+        {
+          "key": "gamma",
+          "value": "3"
+        }
+      ]
+    }
   ]
 },
 "torn_tail": {
@@ -346,11 +1322,12 @@
   "failure_free": true
 },
 "shrink": {
-  "schema": "mooncrash.shrink.v1",
+  "schema": "mooncrash.shrink.v2",
   "original_steps": 8,
   "minimal_steps": 1,
   "trials": 9,
   "reduced": true,
+  "signature": "boundary:missing",
   "steps": [
     "put delta=4"
   ]

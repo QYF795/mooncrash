@@ -1,0 +1,308 @@
+{
+  "schema": "mooncrash.regolith.v1",
+  "engine": "regolith@0.5.2",
+  "storage": "Storage::Memory",
+  "durability_contract": "confirmed flush (process-crash level)",
+  "total_points": 8,
+  "passed_points": 8,
+  "failed_points": 0,
+  "failure_free": true,
+  "max_l0_files": 1,
+  "max_l1_files": 1,
+  "max_l2_files": 1,
+  "final_files": {
+    "l0": 0,
+    "l1": 0,
+    "l2": 1
+  },
+  "points": [
+    {
+      "step": 1,
+      "passed": true,
+      "detail": null,
+      "expected": [
+        {
+          "key": "alpha",
+          "value": "1"
+        }
+      ],
+      "actual": [
+        {
+          "key": "alpha",
+          "value": "1"
+        }
+      ]
+    },
+    {
+      "step": 2,
+      "passed": true,
+      "detail": null,
+      "expected": [
+        {
+          "key": "alpha",
+          "value": "1"
+        },
+        {
+          "key": "beta",
+          "value": "2"
+        }
+      ],
+      "actual": [
+        {
+          "key": "alpha",
+          "value": "1"
+        },
+        {
+          "key": "beta",
+          "value": "2"
+        }
+      ]
+    },
+    {
+      "step": 3,
+      "passed": true,
+      "detail": null,
+      "expected": [
+        {
+          "key": "alpha",
+          "value": "11"
+        },
+        {
+          "key": "gamma",
+          "value": "3"
+        }
+      ],
+      "actual": [
+        {
+          "key": "alpha",
+          "value": "11"
+        },
+        {
+          "key": "gamma",
+          "value": "3"
+        }
+      ]
+    },
+    {
+      "step": 4,
+      "passed": true,
+      "detail": null,
+      "expected": [
+        {
+          "key": "alpha",
+          "value": "11"
+        },
+        {
+          "key": "delta",
+          "value": "4"
+        },
+        {
+          "key": "epsilon",
+          "value": "5"
+        },
+        {
+          "key": "gamma",
+          "value": "33"
+        }
+      ],
+      "actual": [
+        {
+          "key": "alpha",
+          "value": "11"
+        },
+        {
+          "key": "delta",
+          "value": "4"
+        },
+        {
+          "key": "epsilon",
+          "value": "5"
+        },
+        {
+          "key": "gamma",
+          "value": "33"
+        }
+      ]
+    },
+    {
+      "step": 5,
+      "passed": true,
+      "detail": null,
+      "expected": [
+        {
+          "key": "delta",
+          "value": "4"
+        },
+        {
+          "key": "epsilon",
+          "value": "5"
+        },
+        {
+          "key": "gamma",
+          "value": "33"
+        }
+      ],
+      "actual": [
+        {
+          "key": "delta",
+          "value": "4"
+        },
+        {
+          "key": "epsilon",
+          "value": "5"
+        },
+        {
+          "key": "gamma",
+          "value": "33"
+        }
+      ]
+    },
+    {
+      "step": 6,
+      "passed": true,
+      "detail": null,
+      "expected": [
+        {
+          "key": "beta",
+          "value": "22"
+        },
+        {
+          "key": "epsilon",
+          "value": "5"
+        },
+        {
+          "key": "gamma",
+          "value": "33"
+        },
+        {
+          "key": "zeta",
+          "value": "6"
+        }
+      ],
+      "actual": [
+        {
+          "key": "beta",
+          "value": "22"
+        },
+        {
+          "key": "epsilon",
+          "value": "5"
+        },
+        {
+          "key": "gamma",
+          "value": "33"
+        },
+        {
+          "key": "zeta",
+          "value": "6"
+        }
+      ]
+    },
+    {
+      "step": 7,
+      "passed": true,
+      "detail": null,
+      "expected": [
+        {
+          "key": "alpha",
+          "value": "111"
+        },
+        {
+          "key": "beta",
+          "value": "22"
+        },
+        {
+          "key": "epsilon",
+          "value": "5"
+        },
+        {
+          "key": "gamma",
+          "value": "33"
+        },
+        {
+          "key": "zeta",
+          "value": "6"
+        }
+      ],
+      "actual": [
+        {
+          "key": "alpha",
+          "value": "111"
+        },
+        {
+          "key": "beta",
+          "value": "22"
+        },
+        {
+          "key": "epsilon",
+          "value": "5"
+        },
+        {
+          "key": "gamma",
+          "value": "33"
+        },
+        {
+          "key": "zeta",
+          "value": "6"
+        }
+      ]
+    },
+    {
+      "step": 8,
+      "passed": true,
+      "detail": null,
+      "expected": [
+        {
+          "key": "alpha",
+          "value": "111"
+        },
+        {
+          "key": "beta",
+          "value": "22"
+        },
+        {
+          "key": "epsilon",
+          "value": "5"
+        },
+        {
+          "key": "eta",
+          "value": "7"
+        },
+        {
+          "key": "theta",
+          "value": "8"
+        },
+        {
+          "key": "zeta",
+          "value": "6"
+        }
+      ],
+      "actual": [
+        {
+          "key": "alpha",
+          "value": "111"
+        },
+        {
+          "key": "beta",
+          "value": "22"
+        },
+        {
+          "key": "epsilon",
+          "value": "5"
+        },
+        {
+          "key": "eta",
+          "value": "7"
+        },
+        {
+          "key": "theta",
+          "value": "8"
+        },
+        {
+          "key": "zeta",
+          "value": "6"
+        }
+      ]
+    }
+  ]
+}

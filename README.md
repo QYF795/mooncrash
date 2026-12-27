@@ -1,10 +1,10 @@
 # MoonCrash
 
-**给持久化代码用的可控崩溃点测试器：在每一步之后模拟崩溃，用可执行 oracle 判断恢复是否正确，并把失败缩成最小复现。**
+**给持久化代码用的可控崩溃点测试器：在每一个已确认边界和调用内文件写入点模拟崩溃，用可执行 oracle 判断恢复是否正确，并把失败缩成最小复现。**
 
 ![CI](https://github.com/QYF795/mooncrash/actions/workflows/stable_check.yml/badge.svg)
 
-> 状态：**0.1.1 · 初审可提交版本**。核心闭环已经可运行、可测试、可复现；它目前刻意只覆盖参考 WAL，不把“框架能跑”说成“已经适配所有存储引擎”。
+> 状态：**0.2.0 · 结项候选版本**。核心验证逻辑零第三方依赖；另有一个可选 adapter 使用固定版本 `QYF795/regolith@0.5.2`。它验证的是模型化的 API 可见持久性，不是硬件掉电证明。
 
 ## 60 秒复核
 
@@ -16,181 +16,150 @@ moon run cmd/main --target wasm-gc -- selftest
 moon run cmd/main --target wasm-gc -- demo
 moon run cmd/main --target wasm-gc -- stress
 moon run examples/quickstart --target wasm-gc
+moon run examples/regolith_demo --target wasm-gc
 ```
 
-`selftest` 在当前初始版本上的输出：
+`selftest` 的 7 个硬断言：
 
 ```text
 MoonCrash selftest
-PASS safe policy passes every crash boundary
+PASS safe policy passes every boundary and in-flight check
 PASS no-sync negative control is rejected
 PASS first no-sync failure is step 1: missing alpha=1
+PASS split-batch passes whole-step boundaries but fails in-flight atomicity
 PASS torn-tail scan accepts every byte prefix
-PASS shrinker finds a smaller still-failing workload
+PASS shrinker preserves the boundary:missing failure signature
+PASS shrinker preserves in_flight:discontinuity for split-batch
 SELFTEST: PASS
 ```
 
-`demo` 的核心结果：
+`stress` 验证 32 个 seed、每个 24 步：
 
 ```text
-sync_each: 9/9 crash points passed, 0 failed
-no_sync: 2/9 crash points passed, 7 failed
-torn_tail: 215/215 byte-prefix cuts recover to a legal state, 0 rejected
-shrink: 8 -> 1 steps in 9 trials
-  put delta=4
-VERDICT: PASS
-```
-
-`stress` 用 32 个 seed、每个 24 步验证更广的输入空间：
-
-```text
-MoonCrash stress
 seeds: 32, steps per seed: 24
-safe campaigns: 32/32 (800 crash points, 0 failed)
+safe campaigns: 32/32 (800 boundary + 1465 in-flight checks, 0 failed)
 no-sync negative controls detected at last boundary: 32/32
+split-batch whole-boundary pass but in-flight failure: 26/32
 STRESS: PASS
 ```
 
-`examples/quickstart` 是独立可运行的最小示例（含一个原子 `Batch`）：
+真实引擎 adapter demo：
 
 ```text
-safe: sync_each: 6/6 crash points passed, 0 failed
-negative control: no_sync: 2/6 crash points passed, 4 failed
-torn_tail: 138/138 byte-prefix cuts recover to a legal state, 0 rejected
-QUICKSTART: PASS
+MoonCrash x regolith@0.5.2 - real engine adapter demo
+regolith@0.5.2: 8/8 confirmed flush boundaries passed, 0 failed
+  file peaks during run: L0=1, L1=1, L2=1; final L0=0, L1=0, L2=1
+unflushed-put control: caught=true; expected ghost=1, recovered empty=true
+REGOLITH ADAPTER: PASS
 ```
-
-其中一个被故意做错的反例是 `no_sync`：写入已经返回给调用者，但没有 `fsync`；在下一个崩溃点，恢复结果缺少已确认的 `alpha=1`。MoonCrash 必须能抓住它，否则“通过”没有意义。
 
 ## 它补什么缺口
 
-MoonBit 已经有一批可用的存储、WAL 和协议组件；许多项目会测试正常 reopen、截断尾巴和 CRC。但一个存储库最难回答的问题仍是：
+MoonBit 已经有一批存储、WAL 和协议组件；正常 reopen 能读回数据，不代表每一次已确认写入都能在掉电后存活，也不代表一个批量提交在崩溃边界上真的原子。普通单元测试不枚举这些边界，手写崩溃测试又难以系统覆盖目录屏障、撕裂尾和调用内部分提交。
 
-> 在每一次 write / rename / fsync 之后立刻掉电，恢复结果是否仍满足承诺？
+MoonCrash 因此不做另一个通用 WAL/KV，而是做 **oracle 与故障边界基础设施**：
 
-普通单元测试只测“程序正常跑完”。MoonCrash 把**已返回给调用者的逻辑状态**与**每个崩溃边界后的恢复状态**分开建模，再逐点比较。这层验证不是再实现一个 JSON、WAL 或 KV，而是验证这些底层组件赖以被信任的持久性语义。
+- 用 `CrashFs` 区分 working 与 durable 状态，显式建模 `sync_file` / `sync_dir`；
+- 在**每个步骤返回后的边界**比较“调用者可见状态”和“实际恢复状态”；
+- 记录步骤内部每次会修改文件系统的调用，在**调用内崩溃点**要求恢复结果只能等于步骤前状态或步骤后状态，不能出现中间子集；
+- 对完整 WAL 的每个字节前缀做 torn-tail 扫描；
+- 提供 `NoSync`（漏 fsync）和 `SplitBatch`（批量被拆开提交）等故意做错的负对照，证明 harness 真的能抓到 bug；
+- 用可执行 adapter 接真实 regolith 引擎，并保留失败签名地缩小 workload。
 
-**和相邻工作的边界：**
+**和相邻工作的边界：** 不是输入 fuzzer、不是分布式节点模拟器、不是形式化证明器。当前也不模拟硬件控制器、真实内核掉电或并发线程。详见 [docs/design.md](docs/design.md)。
 
-- 不实现新的存储引擎；v0.1 的 reference WAL 只是可执行 oracle，用来校准验证器本身。
-- 不替代 MoonSting 一类输入 fuzzer：它回答“坏字节会不会算错”；MoonCrash 回答“在哪个持久化边界掉电会丢/坏数据”。
-- 不替代 MoonLab/DetSim 一类分布式节点模拟：本项目先研究单进程、文件系统 API 可见的崩溃一致性。
-- 不声称能证明磁盘控制器、硬件缓存或内核文件系统的掉电行为；模型边界写在 [docs/design.md](docs/design.md)。
+## v0.2.0 已交付
 
-## 当前已经做到
-
-| 能力 | v0.1 状态 | 可复核证据 |
+| 能力 | 状态 | 可复核证据 |
 |---|---|---|
-| 确定性文件系统模型 | 已完成 | `write/truncate/create/remove/rename` 与 `sync_file/sync_dir/crash_image`；4 个 `CrashFs` 行为测试 |
-| 参考 WAL | 已完成 | 单记录 = 一个原子提交；CRC32；`sync_each` / `no_sync` 两种策略 |
-| 原子批处理 | 已完成 | `Step::Batch` 将多个 Put/Delete 放入同一条 checksum 记录；跨边界全有或全无 |
-| 崩溃点枚举 | 已完成 | 初始边界 + 8 步 workload 的每个返回边界，共 9 个检查点 |
-| 恢复 oracle | 已完成 | 可见状态必须先按 key 规范排序；逐 key 比较并给出首个差异 |
-| 负对照 | 已完成 | `no_sync` 被拒绝：2/9 通过、7 失败，首个失败是 `missing alpha=1` |
-| 撕裂尾扫描 | 已完成 | 215 个字节前缀全部落回合法前缀状态，0 rejected |
-| 失败最小化 | 已完成 | 8 步缩到 1 步：`put delta=4`，9 次重跑 |
-| 机器可读报告 | 已完成 | `--json` 输出 campaign / torn-tail / shrink 报告 |
-| 确定性生成 workload | 已完成 | xorshift32 按 seed 生成；32 个 seed × 24 步；safe 32/32，负对照检出 32/32 |
-| 可运行快速上手 | 已完成 | `examples/quickstart`：含批量提交、安全与不安全对比、torn-tail；自证 `QUICKSTART: PASS` |
-| 真实存储引擎 adapter | 未开始 | v0.2：先适配 regolith，再接受第二个独立引擎 |
-| 调用内故障注入 | 未开始 | 当前语义是“第 k 步已返回后崩溃”，不声称覆盖函数执行中间 |
+| 确定性 `CrashFs` | 完成 | 文件/目录同步语义、inode 命名空间、truncate、rename/remove/recreate；4 个行为测试 |
+| 参考 WAL | 完成 | 自定义 `MCR1` 帧、CRC32、批量记录、严格前缀恢复；`SyncEach` / `NoSync` / `SplitBatch` 三策略 |
+| 边界 oracle | 完成 | 初始 + 8 步 showcase 共 9 个边界；`SyncEach` 9/9，`NoSync` 2/9 |
+| 调用内 oracle | 完成 | 15 个 in-flight 点，`SyncEach` 15/15；`SplitBatch` 3 步 batch workload：边界 4/4 过、in-flight 5/8（3 fail） |
+| Torn-tail scan | 完成 | 完整 WAL 的 215 个字节前缀全部恢复到合法前缀状态 |
+| 保形 shrinker | 完成 | `boundary:missing` 8→1 step / 9 trials；`in_flight:discontinuity` 3→1 step / 4 trials |
+| Seeded stress | 完成 | 32 seeds × 24 步：32/32 safe，800 boundary + 1465 in-flight 检查；NoSync 32/32 被检出；SplitBatch 26/32 被检出 |
+| 真实引擎 adapter | 完成（首个） | regolith 0.5.2 on `Storage::Memory`：8/8 confirmed-flush 边界；触发 L0/L1/L2；无 flush 负对照被抓 |
+| 机器可读报告 | 完成 | campaign v2、shrink v2、stress v3、selftest v2、demo v2、regolith v1，均用 core `@json.parse` 或独立 JSON parser 验证 |
+| 回归网 | 完成 | 24 个测试 × wasm/wasm-gc/js/native 全过；CI Ubuntu/Windows/macOS 全过 |
+| 其他真实引擎 / in-flight adapter | 下一阶段 | 当前真实 adapter 只验证 regolith 的 confirmed-flush 边界；未声称覆盖其 `flush` 内部所有存储写 |
 
-更细的验收记录见 [docs/acceptance.md](docs/acceptance.md)，固定输出快照在 [docs/evidence/](docs/evidence/)。
+数字和运行命令见 [docs/acceptance.md](docs/acceptance.md) 与 [docs/evidence/](docs/evidence/)。
 
 ## 架构
 
 ```text
 workload: Put / Delete / Batch / Flush
-            │
-            ▼
-   WalStore ────────► CrashFs
-   (sync_each /       working state + durable state
-    no_sync)                 │
-                             │ crash_image() after each boundary
-                             ▼
-                 recover_wal_image()
-                 scan complete CRC frames only
-                             │
-                  compare with acknowledged state
-                             │
-              pass? ──yes──► next boundary
-                │
-                no
-                ▼
-       failure detail + shrink ──► minimal script / JSON report
+                    │
+                    ▼
+             WalStore ─────────────┐
+     SyncEach / NoSync / SplitBatch │
+                    │              ▼
+                    │          CrashFs: working + durable
+                    │              │
+                    │   record in-flight images after every
+                    │   mutating fs call; crash_image() at boundaries
+                    ▼              │
+        boundary oracle ◄──────────┤
+        + in-flight oracle         │
+        + torn-tail scan           │
+        + signature-preserving shrink
+                                   ▼
+                          JSON / text evidence
+
+optional:  RegolithAdapter
+           regolith Db::write(batch)+flush -> snapshot -> Db reopen -> state compare
 ```
 
 核心文件：
 
 | 文件 | 职责 |
 |---|---|
-| [`crashfs.mbt`](crashfs.mbt) | 一个小的确定性文件命名空间模型；区分 working 与 durable 状态 |
-| [`wal.mbt`](wal.mbt) | `MCR1` 记录格式、CRC32、前缀扫描、reference `WalStore` |
-| [`campaign.mbt`](campaign.mbt) | 枚举崩溃边界、恢复检查、torn-tail 扫描、1-minimal shrinker |
-| [`report.mbt`](report.mbt) | 文本 / JSON 报告，以及最小脚本输出 |
-| [`cmd/main/main.mbt`](cmd/main/main.mbt) | 可运行 CLI：`selftest` / `demo` / `torn` / `shrink` / `stress` |
+| [`crashfs.mbt`](crashfs.mbt) | working/durable 文件模型；每次修改时记录 in-flight crash image |
+| [`wal.mbt`](wal.mbt) | `MCR1` 编解码、CRC32、前缀扫描、参考 `WalStore` 与三种策略 |
+| [`campaign.mbt`](campaign.mbt) | 边界与调用内 oracle、torn-tail、保形 shrinker、失败签名 |
+| [`report.mbt`](report.mbt) | 文本与 JSON 报告 |
+| [`adapters/regolith/`](adapters/regolith/) | 真实 regolith 0.5.2 adapter、confirmed-flush 8 步 workload 与无 flush 负对照 |
+| [`examples/quickstart/`](examples/quickstart/) | 最小可运行示例（含 Batch） |
+| [`examples/regolith_demo/`](examples/regolith_demo/) | 真实引擎演示：`REGOLITH ADAPTER: PASS` |
+| [`cmd/main/main.mbt`](cmd/main/main.mbt) | CLI：`selftest` / `demo` / `torn` / `shrink` / `stress` |
 
-## 关键语义（避免“绿了但测错东西”）
+## 关键语义
 
-`CrashFs` 同时维护：
+`CrashFs` 同时维护 working state 与 durable state。`write` / `truncate` / `create` / `remove` / `rename` 只改 working；`sync_file` 持久化当前 inode 的字节；`sync_dir` 持久化当前文件名映射；`crash_image()` 只返回 durable view。未同步数据会丢失，新文件名可能消失，旧文件可能“复活”。
 
-- **working state**：进程现在的视图，写入后立即能读到；
-- **durable state**：下一次崩溃后可能留下的视图。
+`SyncEach` 是安全基线。`NoSync` 是故意漏掉 fsync 的负对照。`SplitBatch` 是故意把一个原子 Batch 拆成多个已同步单操作记录的对抗实现：看完整步后的状态它完全正确，但调用内检查会看到“只提交了第一批”的中间状态，从而拒绝它。这就是 v0.2 新增 in-flight oracle 的价值。
 
-`write` / `truncate` / `create` / `remove` / `rename` 只改 working state。
+`Step::Batch` 的 expected 状态只在整步返回后更新；in-flight 时调用者还没拿到确认，所以允许恢复到步骤前或步骤后状态，绝不能是中间子集。只有对 `CrashFs` 建模的 API 级语义作此判断，不代表真实磁盘/内核。
 
-`sync_file(path)` 才把该 inode 的当前字节写入 durable content。
+真实 regolith adapter 只把 **`flush` 返回**当作已确认边界（符合其 `docs/durability.md` 的 process-crash 合约）；`put` 返回但未 `flush` 的“ghost”控制会丢失，adapter 会把这种误用抓出来。更完整的定义、局限和取舍见 [docs/design.md](docs/design.md)。
 
-`sync_dir()` 才把当前 name → inode 映射写入 durable namespace。
+## 申报承诺 → 结项
 
-`crash_image()` 只返回 durable state，因此未同步数据会丢失，新文件名可能消失，旧文件可能“复活”。
+| 原计划 | 结果 |
+|---|---|
+| 第 1 周接真实存储 adapter | 已接 regolith 0.5.2；8/8 confirmed-flush；L0/L1/L2 均达到；不改引擎逻辑 |
+| 第 2 周第二个独立引擎 / 对抗 adapter | 独立参考 WAL + 真实 regolith 两个实现族；新增 `SplitBatch` 与 `unflushed put` 负对照 |
+| 第 3 周调用内/部分写语义 + 保形 shrink | 每步所有 fs mutation 的 in-flight 镜像；边界/调用内双 oracle；`failure_signature` 保形缩小 |
+| 第 4 周稳定 schema、CI、文档和演示 | 六个 JSON schema 由 core parser 验证；三平台 CI；结项报告和证据快照 |
 
-`run_campaign` 在自己的预期模型中应用每一步，然后把 `scan_wal(crash_image)` 得到的可见状态与预期比较。`NoSync` 不是“建议模式”，而是**故意缺失 `fsync` 的负对照**：如果连它都能通过，harness 就没有发现能力。
-
-详细边界、状态机和不是目标的事项见 [docs/design.md](docs/design.md)。
-
-## 最小示例
-
-```moonbit
-let steps = [
-  @mooncrash.Step::Put("alpha", "1"),
-  @mooncrash.Step::Delete("old"),
-  @mooncrash.Step::Flush,
-]
-
-let good = @mooncrash.run_campaign(steps, @mooncrash.Durability::SyncEach)
-assert_true(good.failure_free())
-
-let negative_control = @mooncrash.run_campaign(
-  [@mooncrash.Step::Put("alpha", "1")],
-  @mooncrash.Durability::NoSync,
-)
-assert_true(!negative_control.failure_free())
-println(negative_control.to_json())
-```
-
-完整可运行示例就是 `cmd/main`；所有库代码只依赖 MoonBit 标准库，没有第三方依赖，也不修改编译器或 `moon`。
+完整结项记录：[docs/final-report.md](docs/final-report.md)。原初审文案作为历史留档：[docs/initial-review.md](docs/initial-review.md)。
 
 ## 路线图
 
-- **v0.1**：可运行闭环、内置负对照、可复现报告、初审材料。
-- **v0.1.1（本提交）**：原子批处理 step、seeded workload 与 `stress`、quickstart、JSON/畸形输入测试。
-- **v0.2**：`CrashFs` 上加入调用内/部分写入的崩溃计划；提供真实落盘 adapter，并对 regolith 或另一个独立 MoonBit 存储实现接入；保持 `NoSync` 和缺失 `sync_dir` 两类负对照。
-- **v1.0**：稳定报告 schema、可复用的 storage adapter 接口、自动识别已确认状态的约定、CI action/失败 fixture 导出。
+- **v0.2.0（本版本）**：in-flight 语义、保形 shrink、真实 regolith adapter、adversarial controls、CI 与结项证据。
+- **v0.3**：第二个真实存储适配器；为支持可插拔 IO 的引擎加入 in-flight adapter 能力；更多目录/rename 与部分写负对照。
+- **v1.0**：稳定适配器接口与报告 schema、外部采纳案例、长期兼容承诺。
 
-## Hackathon 申报材料
+## Hackathon 材料
 
-- [初审申报文案（可直接粘贴）](docs/initial-review.md)
+- [结项报告](docs/final-report.md)
 - [设计与边界](docs/design.md)
-- [真实存储 adapter 契约（v0.2 设计）](docs/adapter-contract.md)
-- [验收记录](docs/acceptance.md)
+- [真实验收记录](docs/acceptance.md)
+- [adapter 契约](docs/adapter-contract.md)
 - [变更记录](CHANGELOG.md)
 - 许可证：[Apache-2.0](LICENSE)
 
 项目名称：**MoonCrash**
-
 参与赛季：**2026 MoonBit 黑客松 · 12 月赛**
-
 方向：**开发者工具 / 基础软件可靠性**
-
-AI 可用于编码与文档，本仓库的关键设计取舍、负对照和已知限制均保留了可检查的文件与命令；提交者应能独立解释这些决定。

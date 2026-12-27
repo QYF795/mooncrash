@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.2.0 — 2026-12-27
+
+Final-acceptance candidate.
+
+### Added
+
+- In-flight crash points recorded after every mutating `CrashFs` call. Inside a step, recovery may equal only the before-state or after-state; intermediate subsets fail.
+- `Durability::SplitBatch` adversarial policy: one batch split into individually synced records. Whole-step boundaries pass, in-flight atomicity fails.
+- `InFlightPoint` reports and `mooncrash.campaign.v2`: separate boundary and in-flight totals, pass lists and expected/actual evidence.
+- `failure_signature` and signature-preserving `minimize_workload`; shrink v2 includes the signature. Added `in_flight:discontinuity` preservation.
+- Optional real-engine adapter for pinned `QYF795/regolith@0.5.2` on `Storage::Memory`: eight-step confirmed-flush workload, L0/L1/L2 compaction coverage, JSON report, and a deliberate unflushed-put control.
+- `examples/regolith_demo`, with `--json`.
+- JSON schemas: `mooncrash.selftest.v2`, `mooncrash.stress.v3`, `mooncrash.demo.v2`, `mooncrash.regolith.v1`.
+- Final report (`docs/final-report.md`), refreshed acceptance record and evidence.
+- Issue/PR templates and CI steps for the real adapter demo.
+
+### Changed
+
+- Test suite: 24 tests on each of wasm / wasm-gc / js / native = 96 target-test runs.
+- `stress`: 32 seeds × 24 steps now checks 800 boundaries + 1465 in-flight points (2265 total). NoSync detected 32/32, SplitBatch detected 26/32 via in-flight points.
+- `selftest` has 7 hard assertions, including two signature-preservation checks.
+- Core package remains free of third-party dependencies; regolith is scoped to the optional adapter package.
+
 ## 0.1.1 — 2026-12-27
 
 ### Added

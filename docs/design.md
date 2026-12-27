@@ -1,26 +1,19 @@
-# MoonCrash 设计边界
+# MoonCrash 设计与边界（v0.2）
 
 ## 目标与不变量
 
-MoonCrash 的目标不是“重放 WAL 后没有报错”，而是检查以下不变量：
+MoonCrash 检查已确认状态在“步骤返回之后”和“步骤执行中间”两类崩溃点上的恢复正确性：
 
-1. **已确认持久性**：一个返回给调用者的 Put/Delete，在它之后的任何崩溃边界都必须仍在恢复结果中。
-2. **原子性**：一个原子提交在崩溃后只能完全生效或完全不生效；不能只应用它的前一半。
-3. **无幽灵写入**：恢复结果不能包含从未被确认的键值（或调用者模型明确允许的已同步前缀状态）。
-4. **确定性**：给定步骤、策略和顺序，全部边界、结果和缩小结果可以复现。
-5. **有检出能力**：故意缺失持久化屏障的实现必须被判失败；全是 PASS 的 oracle 不是好 oracle。
+1. **已确认持久性**：一个返回给调用者的 Put/Delete 或 confirmed-flush 事务，在它之后的任何边界崩溃检查中都必须仍在恢复结果里。
+2. **原子性**：一个逻辑事务（例如多操作 `Step::Batch`）在任意崩溃点只能表现为完全未生效或完全生效，不能出现中间键值子集。
+3. **无幽灵写入**：恢复结果不能包含调用者状态模型从未确认的键值。
+4. **确定性**：给定步骤、策略和 seed，边界、恢复结果和缩小输出可复现。
+5. **有检出能力**：故意缺失持久化屏障或破坏原子提交的实现必须被判失败。全是 PASS 的 oracle 不是好 oracle。
+6. **签名保持**：缩小后的反例必须保留原始反例的粗粒度失败类型（见下文）。
 
 ## CrashFs：API 可见的持久性模型
 
-`CrashFs` 是 flat namespace 的确定性模型，不是一个真实文件系统。
-
-每个文件有稳定 `id`。模型保存：
-
-- `files`：working 路径 → inode，以及当前字节；
-- `durable_entries`：durable 的路径 → inode 映射；
-- `durable_content`：durable 的 inode 字节。
-
-行为：
+`CrashFs` 是 flat namespace 的确定性模型。每个文件有稳定 `id`。它保存 working 状态（`files`）和 durable 状态（`durable_entries` + `durable_content`）。
 
 | 调用 | working | durable |
 |---|---|---|
@@ -30,94 +23,127 @@ MoonCrash 的目标不是“重放 WAL 后没有报错”，而是检查以下�
 | `sync_dir()` | 无变化 | 当前路径映射整体持久化 |
 | `crash_image()` | 无变化 | 返回当前 durable 的名字和字节 |
 
-这样能表达四种经典情况：
+因此模型可以表达：写完未 fsync 的数据丢失；新文件 fsync 了但目录没 sync；rename 后目录没 sync 仍是旧名字；删除后重建同名但目录没 sync 时旧 durable inode 仍可“复活”。`crashfs_test.mbt` 覆盖这些情况。
 
-- 写完没 fsync：working 有，crash image 没有；
-- 新文件已 fsync 但目录没 fsync：文件 inode 数据已持久化，但 crash 后可达目录项还没有该名字；
-- rename 后目录没 fsync：crash 后仍是旧名字；
-- 删除后重建同名而目录没 fsync：crash 后旧 durable inode 仍可“复活”。
+### 调用内镜像记录
 
-测试覆盖了这些情况，见 `crashfs_test.mbt`。
+每个会修改文件的调用结束时，`CrashFs` 会把当时的 `crash_image()` 记录到当前步骤的 `recorded_images`。连续相同的镜像会被合并；调用 `begin_step_recording()` 开始新步骤，`take_recorded_images()` 取走记录。
+
+记录的是 **durable 视图**，不是 working 视图。所以一个未 `sync_file` 的 `write` 记录的仍是旧的 durable 状态——这正是崩溃会留下的东西。`sync_file` 之后则记录新状态。任何在步骤内影响过 durable 状态的写屏障都会产生一个可检查的调用内崩溃点。
 
 ### 明确不模拟
 
 - 扇区级撕裂写、页缓存写回顺序、ext4/XFS/NTFS 的实现细节；
 - 掉电的硬件、控制器缓存、卷管理器；
 - 进程崩溃与内核崩溃的区别；
-- 文件锁、权限、目录层级、并发线程。
+- 文件锁、权限、目录树、并发线程；
+- 真实内核在 `write` 内部只完成部分复制的过程（WAL 撕裂尾另由字节前缀扫描覆盖）。
 
-因此模型中的“crash”严格说是：**丢掉最后一次成功持久化屏障之后的全部修改，只保留 durable state**。这是很多文件系统模型的最小抽象，足够验证应用是否在正确的时机调用屏障，但不是完整 POSIX 语义证明。
+模型中的“crash”严格指：丢掉最后一次成功持久化屏障之后所有修改，只保留 durable state。
 
-## 参考 WAL
+## 参考 WAL 与三种策略
 
-`WalStore` 是 harness 的参考对象，不是要替代生产存储的引擎。
+`WalStore` 是 harness 的可执行参考对象，不是要替代生产存储引擎。WAL 文件固定叫 `wal`。
 
-- WAL 文件固定叫 `wal`。
-- 一个 record 携带一个原子提交。`Put` / `Delete` 是单操作提交；`Step::Batch` 把多个 `WalOp` 放进同一条记录。
-- 记录 = `MCR1` + payload 长度 + `crc32(payload)` + payload；整数小端。
-- payload = op 数量 + 若干 `(kind, key_len, value_len, key, value)`，key/value 为 UTF-8。
-- `scan_wal` 只应用完整、长度合法、CRC 正确、payload 可解码的帧；第一个失败帧及其后所有字节停止。
-- `crash_image` 中的 WAL 字节是 durable 状态；不读取 working state 来做恢复。
+帧格式（所有整数小端）：
 
-两种策略：
+```text
+magic[4] = "MCR1" | payload_len:u32 | crc32(payload):u32 | payload
+payload  = op_count:u32 | repeated(op_kind:u8, key_len:u32,
+                                  value_len:u32, key, value)
+```
 
-- `SyncEach`：每个 record 写完后 `sync_file("wal")` 再返回。作为 v0.1 的安全基线。
-- `NoSync`：写完即返回，不 fsync；有显式 `Flush` 时才 fsync。它不是推荐配置，是**负对照**。
+- 一个 record 是一个原子提交。`Put` / `Delete` 是单操作提交；`Step::Batch` 把多个 `WalOp` 放进同一条 record。
+- key / value 为 UTF-8；CRC-32 为 IEEE 802.3 reflected polynomial。它只做完整性检查，不是密码学认证。
+- `scan_wal` 只应用完整、长度合法、CRC 正确、payload 可解码的帧；遇到第一个半帧、错 CRC、错 magic、非法 payload 或尾随垃圾即停止，返回此前的状态和 `valid_bytes`。
+- CRC 覆盖整个 payload，因此一个事务的所有操作在恢复时一起生效；不存在“前一半已应用”的恢复结果。
 
-这为什么能检出问题：在 `NoSync` 下，`run_campaign` 的 expected 模型仍按“步骤已经返回”应用操作；若 harness 通过，就意味着已确认写入可以在崩溃后消失，这是错误的。因此一个正确的 harness 必须拒绝 `NoSync`。
+| 策略 | 行为 | 角色 |
+|---|---|---|
+| `SyncEach` | 每个 record `write` 后 `sync_file("wal")` 再返回 | 正确基线，确认边界是步骤返回 |
+| `NoSync` | 写完即返回，仅 `Flush` 步骤才 `sync_file` | 故意漏 fsync 的负对照：确认写入可丢 |
+| `SplitBatch` | 把 `Batch(ops)` 逐个操作写成单条 record，并各自 `sync_file` | 故意破坏原子性的对抗策略：整步后状态正确，但调用内产生中间状态 |
 
-## Campaign：边界计数与“acknowledged”含义
+`NoSync` 是“调用者已经拿到返回，却没有持久化保证”的错误契约；`SplitBatch` 是“整步返回后答案看起来对，但执行到一半已持久化部分事务”的错误契约。
 
-`run_campaign(steps, mode)` 的边界：
+## Campaign：边界与调用内两类检查
 
-- `boundary 0`：任何 workload 步骤开始前；
-- `boundary k`：前 k 个步骤都已经返回，下一行代码尚未执行，此时崩溃。
+`run_campaign(steps, mode)` 有三类输出：
 
-每个边界都调用 `crash_image()`，然后恢复并比较。
+### 1. Boundary points（`Campaign.points`）
 
-### v0.1 的边界不是“函数内部任意指令”
+- `boundary 0`：workload 开始前；
+- `boundary k`：前 k 个步骤都返回，下一步尚未执行。
 
-本版本不测试一个 `commit()` 已写 WAL 但尚未返回时崩溃——此时调用者还没有收到确认，允许恢复为旧状态。也不在函数内部逐文件操作插桩。因此本项目当前卖点是**操作边界的全枚举**，不是并发/指令级崩溃模型。v0.2 若增加 in-flight 注入，必须扩展“哪些状态可接受”的 oracle，而不是直接改变当前规则。
+在每个边界取 `crash_image()` 的 WAL 恢复状态，与按顺序应用所有已确认步骤的 expected model 比较。每个边界都记录 in-flight pending 之外的完整 expected/actual。
 
-### Expected model
+### 2. In-flight points（`Campaign.in_flight`）
 
-Expected 是调用者可见的逻辑 KV：
+对第 k 个步骤，假设它在执行中崩溃。调用者尚未得到返回，因此允许的恢复状态只有：
 
-- `Put(k,v)`：设置；
-- `Delete(k)`：删除；
-- `Batch(ops)`：按数组顺序把多个 `WalOp` 应用到 expected state，但对 WAL 只写一条 record。崩溃边界只在 `Batch` 返回后存在，记录中途不可见；
-- `Flush`：不改逻辑状态；
-- 每一步返回后立即算 acknowledged；随后在该边界崩溃检查恢复状态。
+- **before**：第 k 步之前的已确认状态；
+- **after**：第 k 步完全完成后的状态（提交可能已经 durable，但返回前进程死了）。
 
-`first_difference` 按字典序给出第一个问题：缺 key、值不匹配或意外 key。期望状态与恢复状态都按 `String::lexical_compare` 排序，避免插入顺序影响正确性判断。
+不允许出现任何既不是 before 也不是 after 的中间状态。`CrashFs` 记录的每个 durable 变化点产生一条 `InFlightPoint(step, operation, passed, detail, expected_before, expected_after, actual)`。这就是调用内原子性检查。
 
-### 确定性生成的 workload
+为什么 after 也合法：调用者没收到确认时，提交可能已持久化；恢复看到完整提交并不意味着有 bug。为什么仅 before/after：逻辑事务对调用者应原子，不能在半途持久化一个中间键值集合。
 
-`generated_workload(seed, length)` 使用 xorshift32，从 32 位 seed 生成 Put / Delete / Flush / 原子 Batch。最后一步固定为 `Put("tail", seed)`，因此 `NoSync` 必在最后一个已返回边界被检出。`stress_test.mbt` 中还固定了 seed=1、length=24 的逐行 golden 文本，在 wasm / wasm-gc / js / native 四个目标上比较，防止不同后端生成不同脚本。
+### 3. 汇总字段（schema `mooncrash.campaign.v2`）
 
-`stress` CLI 对 seed 1..32、每个 24 步运行 safe 与 NoSync 两个 campaign；这不增加新的安全证明，只是扩大有限测试覆盖面，并持续检验“负对照必须被抓到”。
+`boundary_total/passed/failed`、`in_flight_total/passed/failed`、`total_checks/passed_checks/failed_checks`、`failure_free`。`failure_free` 只有在两类检查全部通过时为 true。旧 v1 只有 boundary；v2 明确拆分了两个维度，避免把“边界全过”误称为“安全”。
 
-## Torn-tail check 的边界
+### Torn-tail scan（独立、非 Campaign）
 
-`torn_tail_report(steps)` 先通过 `SyncEach` 得到完整 WAL 字节，然后对完整字节的**每个前缀**运行 `scan_wal`。每个前缀结果必须是某个合法步骤前缀的实现状态。
+`torn_tail_report(steps)` 用 `SyncEach` 生成完整 WAL 字节，然后对每个字节前缀（0..len）运行 `scan_wal`。每个恢复状态必须是某个已确认步骤前缀的合法状态——截在一条 record 中间不得产生半条记录。报告叫 **torn-tail scan**，不冒充完整崩溃模型。
 
-它能证明：对这份参考 WAL，在任意字节位置截断不会暴露半条记录。它**不是** CrashFs 模拟器的一部分，也没有证明真实硬件会只截断这一个文件。报告和 README 应始终把它叫“torn-tail scan”，不要夸张成“完整 crash model”。
+## 失败签名与保形缩小
 
-## Shrinker 的边界
+`failure_signature(campaign)` 返回粗粒度、稳定的失败类别：
 
-`minimize_workload` 做简单的 greedy 1-minimal delta debugging：
+- `boundary:missing`：恢复缺少已确认键；
+- `boundary:value_mismatch`：键存在但值不同；
+- `boundary:unexpected`：恢复出现 expected 没有的键；
+- `in_flight:discontinuity`：调用内恢复既不是 before 也不是 after。
 
-- 谓词是“该 workload 至少有一个失败边界”；
-- 成功删掉一步就保留新候选并从头/继续尝试；
-- 结果在 1-minimal 的意义下不能再删任一步；
-- **不保证全局最短**，也不保证保留原始 failure signature。
+`minimize_workload` 的谓词从“还有任何失败”升级为“仍有相同的 `failure_signature`”。它用 greedy 1-minimal 删除步骤：每一步尝试删除，如果删除后签名仍相同则保留；删不动即停止。结果不保证全局最短，但必须保留失败类型。`ShrinkResult.signature` 和 JSON v2 报告都会记录签名。
 
-所以报告只叫“shrink”，不叫“全局最小反例”。后续可加 ddmin 和按 failure kind 保形的谓词。
+例：showcase + `NoSync` 保留 `boundary:missing`，8→1 step（`put delta=4`，9 trials）。batch_workload + `SplitBatch` 保留 `in_flight:discontinuity`，3→1 step（只剩第一个 Batch，4 trials）。
 
-## 报告 schema
+## Regolith adapter：真实存储的已确认 flush 边界
 
-- `mooncrash.campaign.v1`：mode、总 steps、总 points、通过/失败数、每个 boundary 的 expected/actual/detail；
-- `mooncrash.torn_tail.v1`：总 cuts、accepted、rejected、第一个 rejected 字节位置；
-- `mooncrash.shrink.v1`：原始/最小 steps、trials、最小步骤脚本。
+可选包 [`adapters/regolith/`](../adapters/regolith/) 依赖固定版本 `QYF795/regolith@0.5.2`，只通过其公开 API 使用 `Storage::Memory`：
 
-JSON 顺序稳定；报告不包含墙钟时间，所以同版本可逐字节比较（如果工具链和平台不影响字符串排序）。测试只断言关键字段而不是整段 JSON，允许后续向后兼容地加字段时更新 schema。
+1. 每个 workload step 是 `WriteBatch` + `flush`（空 batch 则 flush）；调用者只在该步返回后把状态视为已确认。
+2. `snapshot()` 通过 `@regolith.list/read` 按名字复制 storage 中所有文件，得到与引擎无关的 crash image。
+3. `from_image(image)` 把文件写进一个全新的 `MemoryStorage`，再调用真实 `Db::open_with_options` 进行恢复；不是复用原 DB 对象，也不是假装恢复。
+4. `observe()` 通过公开 `Db::scan()` 得到排序后的 live key/value 状态。
+
+8 步 workload 覆盖单键 put/delete、原子混合 batch、覆盖/删除/重新写入。测试用降低的 compaction 阈值触发 L0→L1 与 L1→L2 路径；结果是 8/8 个 confirmed-flush 边界恢复正确，运行中文件峰值 L0=1、L1=1、L2=1，最终 L2=1。
+
+**adapter 的边界：**
+
+- regolith 的公开 durability 文档只承诺 **flush 返回 = 进程级安全**；OS/掉电级（fsync）不承诺。adapter 因此只把 flush 返回作为确认边界，不声称硬件证明。
+- 本 adapter 当前只验证 confirmed-flush 边界，**未**给 regolith 的内部 storage 写操作加 in-flight 钩子；in-flight 语义由参考 WAL 的 `CrashFs` 路径验证。`docs/adapter-contract.md` 记录了 adapter 验收需要什么。
+- 不修改 regolith 的源码或逻辑来让测试通过；它只是一项 pinned 依赖，测试只调用公共 API。
+- `unflushed_put_control` 故意把 `put` 返回当确认点但不 flush；重新打开后 `ghost` 消失，所以控制被“抓到”。这不是 regolith 的 bug，而是 adapter 没有误把未确认内存写当成持久化的证据。
+
+## 结论边界：已证明与未证明
+
+### 已证明（有限模型内）
+
+- 参考 WAL `SyncEach` 在 showcase 的 9 个边界和 15 个 in-flight 点全部恢复正确；
+- `NoSync` 在 17 个检查中失败 12 个（边界 7、in-flight 5）；
+- `SplitBatch` 在 batch_workload 的 4/4 整步边界全过，却在 5/8 in-flight 点中失败 3 个——证明 in-flight 检查不是冗余；
+- 215 个 torn-tail 字节前缀全部落在合法前缀状态；
+- 两个 shrink 目标分别保留 `boundary:missing` 与 `in_flight:discontinuity`；
+- 32 个 seed 的 800 个 boundary + 1465 个 in-flight 安全检查全过；NoSync 32/32、SplitBatch 26/32 被检出；
+- regolith 0.5.2 的 `Storage::Memory` 在 8 个 confirmed-flush 边界上从真实 `Db::open_with_options` 恢复出正确状态。
+
+### 未证明
+
+- 任意真实存储引擎的正确性；当前只接了一个真实引擎 adapter，且限于其 confirmed-flush 边界；
+- 所有真实文件系统在任意并发下的语义；
+- regolith 内部每次 `write` 在 flush 中途的 in-flight 原子性；
+- 硬件/内核/控制器掉电；这不是 fsync 或 write-barrier 的物理证明；
+- 并发线程、async 任务之间的数据竞争或可线性化性；
+- 形式化全称证明。MoonCrash 给出确定性反例或有限测试通过证据。

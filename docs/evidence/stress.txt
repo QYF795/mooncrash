@@ -1,5 +1,6 @@
-﻿MoonCrash stress
+MoonCrash stress
 seeds: 32, steps per seed: 24
-safe campaigns: 32/32 (800 crash points, 0 failed)
+safe campaigns: 32/32 (800 boundary + 1465 in-flight checks, 0 failed)
 no-sync negative controls detected at last boundary: 32/32
+split-batch whole-boundary pass but in-flight failure: 26/32
 STRESS: PASS

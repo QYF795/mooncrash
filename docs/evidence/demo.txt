@@ -1,7 +1,7 @@
-﻿MoonCrash 0.1.0 - reference WAL demonstration
-workload: 8 steps, checked at every step boundary plus the initial boundary
+MoonCrash 0.2.0 - reference WAL demonstration
+workload: 8 steps, checked at every step boundary plus in-flight filesystem mutations
 
-sync_each: 9/9 crash points passed, 0 failed
+sync_each: 24/24 checks passed (9/9 boundary + 15/15 in-flight), 0 failed
   PASS boundary 0
   PASS boundary 1
   PASS boundary 2
@@ -12,7 +12,7 @@ sync_each: 9/9 crash points passed, 0 failed
   PASS boundary 7
   PASS boundary 8
 
-no_sync: 2/9 crash points passed, 7 failed
+no_sync: 5/17 checks passed (2/9 boundary + 3/8 in-flight), 12 failed
   PASS boundary 0
   FAIL boundary 1: missing alpha=1
   FAIL boundary 2: missing alpha=1
@@ -22,9 +22,24 @@ no_sync: 2/9 crash points passed, 7 failed
   FAIL boundary 6: missing gamma=3
   FAIL boundary 7: missing gamma=3
   FAIL boundary 8: missing delta=4
+  FAIL in-flight step 2 op 1: in-flight discontinuity (vs before: missing alpha=1; vs after: missing alpha=1)
+  FAIL in-flight step 3 op 1: in-flight discontinuity (vs before: missing alpha=1; vs after: missing alpha=11)
+  FAIL in-flight step 4 op 1: in-flight discontinuity (vs before: missing alpha=11; vs after: missing alpha=11)
+  FAIL in-flight step 7 op 1: in-flight discontinuity (vs before: missing gamma=3; vs after: missing gamma=3)
+  FAIL in-flight step 8 op 1: in-flight discontinuity (vs before: missing gamma=3; vs after: missing delta=4)
+
+split-batch adversarial policy on 3-step batch workload:
+split_batch: 9/12 checks passed (4/4 boundary + 5/8 in-flight), 3 failed
+  PASS boundary 0
+  PASS boundary 1
+  PASS boundary 2
+  PASS boundary 3
+  FAIL in-flight step 1 op 2: in-flight discontinuity (vs before: unexpected alpha=1; vs after: value mismatch for alpha: expected 11, got 1)
+  FAIL in-flight step 1 op 3: in-flight discontinuity (vs before: unexpected alpha=1; vs after: value mismatch for alpha: expected 11, got 1)
+  FAIL in-flight step 3 op 2: in-flight discontinuity (vs before: missing beta=2; vs after: missing gamma=3)
 
 torn_tail: 215/215 byte-prefix cuts recover to a legal state, 0 rejected
-shrink: 8 -> 1 steps in 9 trials
+shrink [boundary:missing]: 8 -> 1 steps in 9 trials
   put delta=4
 
-VERDICT: PASS - safe policy survives every boundary; no-sync negative control is caught and shrunk.
+VERDICT: PASS - safe passes; no-sync and split-batch negative controls are caught.

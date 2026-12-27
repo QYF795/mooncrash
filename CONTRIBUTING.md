@@ -17,6 +17,8 @@ moon info
 moon check --target all --deny-warn
 moon test --target all --deny-warn
 moon run cmd/main --target wasm-gc -- selftest
+moon run cmd/main --target wasm-gc -- stress
+moon run examples/regolith_demo --target wasm-gc
 ```
 
 Please keep the intentionally unsafe `NoSync` policy clearly labelled; it exists as a negative control.

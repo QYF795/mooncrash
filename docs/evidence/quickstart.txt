@@ -1,5 +1,5 @@
-﻿safe: sync_each: 6/6 crash points passed, 0 failed
-negative control: no_sync: 2/6 crash points passed, 4 failed
+safe: sync_each: 15/15 checks passed (6/6 boundary + 9/9 in-flight), 0 failed
+negative control: no_sync: 5/11 checks passed (2/6 boundary + 3/5 in-flight), 6 failed
 torn_tail: 138/138 byte-prefix cuts recover to a legal state, 0 rejected
 first lost write: missing alpha=1
 QUICKSTART: PASS

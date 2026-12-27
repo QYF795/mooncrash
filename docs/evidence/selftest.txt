@@ -1,7 +1,9 @@
-﻿MoonCrash selftest
-PASS safe policy passes every crash boundary
+MoonCrash selftest
+PASS safe policy passes every boundary and in-flight check
 PASS no-sync negative control is rejected
 PASS first no-sync failure is step 1: missing alpha=1
+PASS split-batch passes whole-step boundaries but fails in-flight atomicity
 PASS torn-tail scan accepts every byte prefix
-PASS shrinker finds a smaller still-failing workload
+PASS shrinker preserves the boundary:missing failure signature
+PASS shrinker preserves in_flight:discontinuity for split-batch
 SELFTEST: PASS

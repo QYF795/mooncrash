@@ -1,84 +1,77 @@
-# Storage adapter contract (v0.2 design)
+# Storage adapter contract
 
-This document defines what "MoonCrash supports a real storage engine" must mean. It is a contract for the next milestone, not a claim that an adapter already exists.
+**Status (v0.2.0): implemented for `QYF795/regolith@0.5.2` over `Storage::Memory`, at confirmed-flush boundaries.** This document remains the contract for further adapters. The implementation lives in [`adapters/regolith/`](../adapters/regolith/).
 
 ## Why an adapter at all
 
-The reference WAL made the harness executable and gave it a matched safe/unsafe pair. A real engine has its own API, record format, snapshot mechanism, and durability choices. The adapter's job is to expose those facts to the same boundary checker **without changing the engine's logic to make the checker pass**.
+The reference WAL made the harness executable and gave it matched safe/unsafe policies. A real engine has its own API, record format, snapshot mechanism, and durability contract. An adapter exposes those facts to a checker **without changing the engine's logic to make the checker pass**.
 
-The first candidate is regolith; another independent engine is the next target. A candidate is only declared supported after the acceptance checklist below is reproduced from a clean checkout.
+A candidate is declared supported only after the checklist below is reproduced from a clean checkout. "Supported" always names the boundary type and storage configuration; it is never a blanket claim for every mode of the engine.
 
 ## Interface shape
 
-The exact MoonBit encoding may change. Semantically an adapter supplies:
+The MoonBit encoding is adapter-defined; semantically an adapter supplies:
 
 ```text
 init()                    -> fresh Target + initial ModelState
-apply(target, WorkloadOp) -> acknowledged result (or a typed "not acknowledged")
-crash_image(target)       -> the bytes/objects visible after sudden loss
+apply(target, WorkloadOp) -> acknowledged result
+crash_image(target)       -> bytes/objects visible after sudden loss
 recover(crash_image)      -> recovered Target + observable State
 expected(ModelState, op)  -> next ModelState
 compare(expected, actual) -> Match | FirstDifference
 ```
 
-`WorkloadOp` is adapter-defined. It may be a single write, a transaction, a compaction, a flush, or a no-op. Every returned `apply` is considered acknowledged at that boundary. An `apply` that raises before returning is not acknowledged and must be represented separately if it is included.
+An `apply` is acknowledged only when the engine's documented confirmation operation has returned. For regolith 0.5.2 that operation is `flush` (or `Db::close`, which calls it); a bare `put` return is **not** a durability confirmation. This is a deliberate mapping: one workload step is one `WriteBatch` + `flush`.
 
-The v0.1 boundary rule remains: boundary 0 is before any op; boundary k means the first k operations returned, then the process stops. Adapters do not get to silently change that definition.
+Boundary rule: boundary 0 is before any op; boundary k means the first k operations returned, then the process stops. For engines without an instrumentable individual write path, the adapter starts with this confirmed-boundary mode and declares it explicitly.
 
-## How to capture a crash image
+## Implemented mechanism: regolith on Storage::Memory
 
-An adapter may use any of these mechanisms, in increasing order of implementation cost:
+- `RegolithAdapter::memory()` opens a real `Db` over a fresh `Storage::Memory`.
+- Each workload op is `WriteBatch` + `Db::flush`; `regolith_workload()` has eight steps mixing single-key writes, deletes, overwrites and atomic mixed batches.
+- `RegolithAdapter::snapshot()` copies every stored file in sorted name order with the public `list` / `read` helpers.
+- `RegolithAdapter::from_image(image)` writes those files to a new `MemoryStorage` and calls the real `Db::open_with_options`; recovery never reuses the original `Db` object.
+- `RegolithAdapter::observe()` reads the live state via public `Db::scan()` and decodes it into the same sorted key/value model used by the workload.
+- Tuning options lower compaction thresholds so both L0→L1 and L1→L2 paths execute; this test-only configuration is disclosed in the adapter source and report (`max_l0_files`, `max_l1_files`, `max_l2_files`).
+- The engine is a pinned Mooncakes dependency, not modified or forked.
 
-1. **Instrumentable storage boundary**: pass a `CrashFs`-like object into the engine and ask it for its durable state at each boundary. This is valid only if the engine's real production path calls the same sync operations.
-2. **Record/replay of storage calls**: record every write/truncate/rename/sync and feed the model to reproduce the durable state. Report the log as evidence so reviewers can check it is not post-hoc.
-3. **Process-level re-execution**: persist durable bytes outside the engine, kill a child process at each boundary, recover from that directory. This most closely matches a real power loss but is slower and OS-specific.
+Output: 8/8 confirmed-flush boundaries pass; peak files L0=1 / L1=1 / L2=1; final L2=1; `unflushed_put_control` is caught. See [acceptance.md](acceptance.md#6-真实引擎-adapterregolith-052).
 
-v0.2 should start with mechanism 1 or 2 for one engine, then compare mechanism 3 on a small workload if feasible. The mechanism is part of the result, not a footnote to hide.
+### What this mechanism does not cover
+
+- It models regolith's published **process-crash** contract (flush returned). It does not claim OS-level fsync or hardware power-loss safety; regolith's own docs assign those levels best-effort/no guarantee.
+- It snapshots at confirmed flush boundaries, not inside the engine's `flush` storage calls. In-flight atomicity is implemented and tested on the reference WAL's `CrashFs` path; it is not claimed for regolith internals.
+- Concurrency, background threads and real kernel/libc writeback are outside this adapter.
 
 ## Acceptance checklist
 
-Before an engine is listed as supported, the repository must include:
+For the first adapter (regolith 0.5.2):
 
-- [ ] Clean-clone command that builds the adapter and runs one documented workload.
-- [ ] At least one safe baseline campaign with zero failed boundaries, with the full boundary count.
-- [ ] At least one deliberate negative control that the adapter+oracle rejects (for example a missing file sync or a synthetic crash image with a truncated tail).
-- [ ] The engine's production durability configuration named explicitly; test-only overrides documented.
-- [ ] No allowlist that skips a failing boundary or compares only a relaxed projection of state.
-- [ ] Engine version / commit pinned; adapter code is not counted as new MoonCrash core logic if it contains the bug being tested.
-- [ ] Known gaps: what is not represented (compaction, background flush, concurrent clients, directory fsync, etc.).
-- [ ] At least one report with the first difference (or a statement that the first workload was already fully correct and the above negative control proves detection).
+- [x] Clean-clone command builds the adapter and runs one documented workload: `moon run examples/regolith_demo --target wasm-gc`.
+- [x] Safe baseline has zero failed boundaries with full count: 8/8 confirmed-flush boundaries, 4 backends.
+- [x] At least one deliberate negative control is rejected: `unflushed_put_control` reports expected `ghost=1`, recovered empty, `caught=true`.
+- [x] Production durability configuration named explicitly: regolith docs/durability.md, process-crash level; Storage::Memory; test-only compaction thresholds disclosed.
+- [x] No allowlist skips a boundary; observed states are full live-state sorted arrays.
+- [x] Engine version pinned: `QYF795/regolith@0.5.2`; adapter never edits engine sync logic.
+- [x] Known gaps documented (above).
+- [x] Report contains expected/actual and first difference; JSON schema `mooncrash.regolith.v1`.
 
-An all-green real-engine report by itself is not enough. The negative control is the evidence that the result was not a rubber stamp.
+A second real engine and per-engine in-flight capture remain future work. An all-green baseline alone is not enough; the negative control plus fresh-reopen path are the evidence that the result is not self-confirming.
 
 ## Not permitted
 
 - Editing the engine's sync logic during the run so the expected answer becomes true.
-- Calling `sync_file` in the test driver on the engine's behalf after an operation the engine failed to sync.
+- Calling an engine sync operation in the test driver on the engine's behalf when the engine contract did not.
 - Rechecking only the final state instead of every declared boundary.
-- Treating a crash during an unreturned call as a lost acknowledged write. v0.1 does not define in-flight expectations; that belongs to the later issue #2 design.
+- Treating a crash during an unreturned call as a lost acknowledged write. In-flight checking uses its own before/after rule (see [design.md](design.md)); it is separate from confirmed-boundary checking.
 - Claiming device-level or filesystem-level power-loss guarantees from an API-level model.
 
-## Adapter result shape
+## Integration order for the next adapter
 
-At minimum print a table with:
+1. Pick an engine and name its production confirmation boundary without changing semantics.
+2. Add an adapter-only regression fixture and a deliberate negative control.
+3. Run existing boundary enumeration against that candidate.
+4. Publish an honest report: pass/fail counts, configuration, limitations, issue links.
+5. Add another engine only after the contract and evidence are reviewable.
 
-```text
-engine: <name + revision>
-durability: <production mode>
-workload: <name> (<n> operations)
-boundaries: <n+1 checked, p passed, f failed>
-recovery: <state fields compared>
-artifact: <path to replayable trace>
-```
-
-The raw trace and crash images should be reproducible by a reviewer in a clean checkout. If a failure is found, use the existing `minimize_workload` idea on the engine-level operation sequence; whether that is directly reusable is an open implementation question.
-
-## Integration order
-
-1. Pick one engine and expose/observe its freshness boundary without changing its semantics.
-2. Build a small adapter-only regression fixture and a deliberate missing-sync control.
-3. Run the existing boundary enumeration against one candidate.
-4. Publish the first honest report: pass/fail counts, limitations, issue links.
-5. Add a second engine only after the first contract and evidence are reviewable.
-
-Tracked by GitHub issue #1. In-flight crash semantics have a separate contract (issue #2); they should not be folded into the adapter milestone.
+Tracked by GitHub issue #1. In-flight crash semantics are separately implemented and documented via issue #2 for the reference `CrashFs` path; adapters that can expose their internal mutating calls may reuse that rule in future.

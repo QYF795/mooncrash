@@ -2,7 +2,9 @@
 
 MoonCrash is original implementation written for this project.
 
-It uses only the MoonBit core standard library. No third-party source files were copied. CRC-32 uses the standard IEEE 802.3 reflected polynomial; it is an integrity check, not a cryptographic primitive.
+The core package uses only the MoonBit core standard library. No third-party source files were copied. CRC-32 uses the standard IEEE 802.3 reflected polynomial; it is an integrity check, not a cryptographic primitive.
+
+The optional `adapters/regolith` package depends on the published `QYF795/regolith@0.5.2` module (Apache-2.0) and uses only its public API. Regolith is not modified or redistributed here. Its durability contract is process-crash level (confirmed flush); MoonCrash does not claim fsync or hardware power-loss safety for it.
 
 The `MCR1` WAL format is a small reference format specific to this project. It is not wire-compatible with regolith, MoonJournalKit, vellum, or any other storage engine.
 
