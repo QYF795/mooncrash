@@ -19,3 +19,7 @@ keywords = [
 preferred_target = "wasm"
 
 description = "Deterministic crash-boundary testing for MoonBit storage code: crash images, recovery oracles, torn-tail scans, and shrinkable counterexamples."
+
+import {
+  "QYF795/regolith@0.5.2",
+}

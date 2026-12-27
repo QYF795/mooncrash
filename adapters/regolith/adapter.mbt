@@ -1,0 +1,404 @@
+///|
+/// Errors from the optional regolith adapter. The core `mooncrash` package
+/// does not depend on this module or on regolith.
+pub(all) suberror AdapterError {
+  Database(String)
+  Decode(String)
+}
+
+///|
+fn db_error_text(error : @engine.DbError) -> String {
+  match error {
+    @engine.DbError::Io(message) => message
+    @engine.DbError::Corrupt(message) => message
+    @engine.DbError::Fault(message) => message
+  }
+}
+
+///|
+/// One caller-visible transaction in the regolith workload. It is always a
+/// `WriteBatch` followed by `flush`, so the boundary after the step is the
+/// engine's process-level durability confirmation point.
+pub(all) enum RegolithOp {
+  Put(String, String)
+  Delete(String)
+}
+
+///|
+/// Adapter for regolith's public `Db` API over `Storage::Memory`.
+///
+/// This maps the engine's documented **process-crash** contract to a crash
+/// image: a sorted copy of the whole in-memory storage namespace. It is not
+/// a model of OS-level fsync durability; regolith 0.5.2 itself declares that
+/// level as best-effort only (see the pinned engine's docs/durability.md).
+pub(all) struct RegolithAdapter {
+  db : @engine.Db
+}
+
+///|
+fn tuning_options() -> @engine.Options {
+  @engine.Options::default()
+  .with_compaction_trigger(2)
+  .with_l2_size_trigger(1)
+  .with_l2_size_ratio(1)
+}
+
+///|
+pub fn RegolithAdapter::memory() -> RegolithAdapter raise AdapterError {
+  let storage = @engine.Storage::Memory(@engine.MemoryStorage::new())
+  let db = @engine.Db::open_with_options(storage, tuning_options()) catch {
+    error => raise AdapterError::Database(db_error_text(error))
+  }
+  { db, }
+}
+
+///|
+/// Capture every stored file in name order. Bytes are immutable, so the
+/// resulting array is an independent crash image.
+pub fn RegolithAdapter::snapshot(
+  self : RegolithAdapter,
+) -> Array[(String, Bytes)] raise AdapterError {
+  let names = @engine.list(self.db.storage, "") catch {
+    error => raise AdapterError::Database(db_error_text(error))
+  }
+  let image : Array[(String, Bytes)] = []
+  for name in names {
+    let contents = @engine.read(self.db.storage, name) catch {
+      error => raise AdapterError::Database(db_error_text(error))
+    }
+    match contents {
+      Some(bytes) => image.push((name, bytes))
+      None => ()
+    }
+  }
+  image
+}
+
+///|
+/// Reopen a fresh engine on exactly the files in `image`. The input engine
+/// is not used for recovery: this is a real `Db::open_with_options` path.
+pub fn RegolithAdapter::from_image(
+  image : Array[(String, Bytes)],
+) -> RegolithAdapter raise AdapterError {
+  let storage = @engine.Storage::Memory(@engine.MemoryStorage::new())
+  for entry in image {
+    let (name, bytes) = entry
+    @engine.write(storage, name, bytes) catch {
+      error => raise AdapterError::Database(db_error_text(error))
+    }
+  }
+  let db = @engine.Db::open_with_options(storage, tuning_options()) catch {
+    error => raise AdapterError::Database(db_error_text(error))
+  }
+  { db, }
+}
+
+///|
+/// Apply one confirmed transaction: one atomic `WriteBatch`, then `flush`.
+/// The engine's documented contract makes the flush return a process-level
+/// durability boundary.
+pub fn RegolithAdapter::commit(
+  self : RegolithAdapter,
+  ops : Array[RegolithOp],
+) -> Unit raise AdapterError {
+  let mut batch = @engine.WriteBatch::new()
+  for op in ops {
+    match op {
+      Put(key, value) =>
+        batch = batch.put(@utf8.encode(key), @utf8.encode(value))
+      Delete(key) => batch = batch.delete(@utf8.encode(key))
+    }
+  }
+  try {
+    @engine.Db::write(self.db, batch)
+    @engine.Db::flush(self.db)
+  } catch {
+    error => raise AdapterError::Database(db_error_text(error))
+  }
+}
+
+///|
+fn state_sort(state : Array[(String, String)]) -> Unit {
+  for i = 1; i < state.length(); i = i + 1 {
+    let current = state[i]
+    let mut j = i
+    while j > 0 && String::lexical_compare(state[j - 1].0, current.0) > 0 {
+      state[j] = state[j - 1]
+      j = j - 1
+    }
+    state[j] = current
+  }
+}
+
+///|
+fn state_find(state : Array[(String, String)], key : String) -> Int32? {
+  for i = 0; i < state.length(); i = i + 1 {
+    if state[i].0 == key {
+      return Some(i)
+    }
+  }
+  None
+}
+
+///|
+fn state_put(
+  state : Array[(String, String)],
+  key : String,
+  value : String,
+) -> Unit {
+  match state_find(state, key) {
+    Some(i) => state[i] = (key, value)
+    None => {
+      state.push((key, value))
+      state_sort(state)
+    }
+  }
+}
+
+///|
+fn state_delete(state : Array[(String, String)], key : String) -> Unit {
+  match state_find(state, key) {
+    Some(i) => state.remove(i) |> ignore
+    None => ()
+  }
+}
+
+///|
+fn first_difference(
+  expected : Array[(String, String)],
+  actual : Array[(String, String)],
+) -> String? {
+  for item in expected {
+    let (key, value) = item
+    match state_find(actual, key) {
+      None => return Some("missing \{key}=\{value}")
+      Some(i) =>
+        if actual[i].1 != value {
+          return Some(
+            "value mismatch for \{key}: expected \{value}, got \{actual[i].1}",
+          )
+        }
+    }
+  }
+  for item in actual {
+    let (key, value) = item
+    if state_find(expected, key) is None {
+      return Some("unexpected \{key}=\{value}")
+    }
+  }
+  None
+}
+
+///|
+/// Observe the logical live key/value state through the public scan API.
+pub fn RegolithAdapter::observe(
+  self : RegolithAdapter,
+) -> Array[(String, String)] raise AdapterError {
+  let state : Array[(String, String)] = []
+  let iterator = @engine.Db::scan(self.db)
+  while true {
+    match iterator.next() {
+      None => break
+      Some(entry) =>
+        match entry.value {
+          Some(bytes) => {
+            let key = @utf8.decode(entry.key) catch {
+              _ => raise AdapterError::Decode("regolith live key is not UTF-8")
+            }
+            let value = @utf8.decode(bytes) catch {
+              _ =>
+                raise AdapterError::Decode("regolith live value is not UTF-8")
+            }
+            state_put(state, key, value)
+          }
+          None => ()
+        }
+    }
+  }
+  match iterator.error() {
+    Some(error) => raise AdapterError::Database(db_error_text(error))
+    None => ()
+  }
+  state_sort(state)
+  state
+}
+
+///|
+pub(all) struct RegolithPoint {
+  step : Int32
+  passed : Bool
+  detail : String?
+  expected : Array[(String, String)]
+  actual : Array[(String, String)]
+}
+
+///|
+pub(all) struct RegolithReport {
+  points : Array[RegolithPoint]
+  l0_files : Int32
+  l1_files : Int32
+  l2_files : Int32
+  max_l0_files : Int32
+  max_l1_files : Int32
+  max_l2_files : Int32
+}
+
+///|
+pub fn RegolithReport::total_points(self : RegolithReport) -> Int32 {
+  self.points.length()
+}
+
+///|
+pub fn RegolithReport::passed_points(self : RegolithReport) -> Int32 {
+  let mut n = 0
+  for point in self.points {
+    if point.passed {
+      n = n + 1
+    }
+  }
+  n
+}
+
+///|
+pub fn RegolithReport::failed_points(self : RegolithReport) -> Int32 {
+  self.total_points() - self.passed_points()
+}
+
+///|
+pub fn RegolithReport::failure_free(self : RegolithReport) -> Bool {
+  self.failed_points() == 0
+}
+
+///|
+pub fn RegolithReport::to_text(self : RegolithReport) -> String {
+  let mut out = "regolith@0.5.2: \{self.passed_points()}/\{self.total_points()} confirmed flush boundaries passed, \{self.failed_points()} failed\n  file peaks during run: L0=\{self.max_l0_files}, L1=\{self.max_l1_files}, L2=\{self.max_l2_files}; final L0=\{self.l0_files}, L1=\{self.l1_files}, L2=\{self.l2_files}"
+  for point in self.points {
+    if !point.passed {
+      let detail = match point.detail {
+        Some(text) => text
+        None => "unknown mismatch"
+      }
+      out = out + "\n  FAIL step \{point.step}: \{detail}"
+    }
+  }
+  out
+}
+
+///|
+/// A deterministic real-engine workload: single-key puts/deletes, one atomic
+/// mixed batch, and later overwrite/delete/put transactions. Every step ends
+/// in the engine's own `flush` confirmation. Tuning options deliberately
+/// lower the compaction thresholds so both L0→L1 and L1→L2 paths participate.
+pub fn regolith_workload() -> Array[Array[RegolithOp]] {
+  [
+    [RegolithOp::Put("alpha", "1")],
+    [RegolithOp::Put("beta", "2")],
+    [
+      RegolithOp::Put("alpha", "11"),
+      RegolithOp::Delete("beta"),
+      RegolithOp::Put("gamma", "3"),
+    ],
+    [
+      RegolithOp::Put("delta", "4"),
+      RegolithOp::Put("gamma", "33"),
+      RegolithOp::Put("epsilon", "5"),
+    ],
+    [RegolithOp::Delete("alpha")],
+    [
+      RegolithOp::Put("zeta", "6"),
+      RegolithOp::Delete("delta"),
+      RegolithOp::Put("beta", "22"),
+    ],
+    [RegolithOp::Put("alpha", "111")],
+    [
+      RegolithOp::Delete("gamma"),
+      RegolithOp::Put("eta", "7"),
+      RegolithOp::Put("theta", "8"),
+    ],
+  ]
+}
+
+///|
+pub fn run_regolith_campaign(
+  steps : Array[Array[RegolithOp]],
+) -> RegolithReport raise AdapterError {
+  let adapter = RegolithAdapter::memory()
+  let expected : Array[(String, String)] = []
+  let points : Array[RegolithPoint] = []
+  let mut max_l0 = 0
+  let mut max_l1 = 0
+  let mut max_l2 = 0
+  let mut final_l0 = 0
+  let mut final_l1 = 0
+  let mut final_l2 = 0
+  for i = 0; i < steps.length(); i = i + 1 {
+    for op in steps[i] {
+      match op {
+        Put(key, value) => state_put(expected, key, value)
+        Delete(key) => state_delete(expected, key)
+      }
+    }
+    adapter.commit(steps[i])
+    let image = adapter.snapshot()
+    let recovered = RegolithAdapter::from_image(image)
+    let actual = recovered.observe()
+    let difference = first_difference(expected, actual)
+    points.push({
+      step: i + 1,
+      passed: difference is None,
+      detail: difference,
+      expected: expected.copy(),
+      actual,
+    })
+    let stats = adapter.db.stats()
+    if stats.l0_files > max_l0 {
+      max_l0 = stats.l0_files
+    }
+    if stats.l1_files > max_l1 {
+      max_l1 = stats.l1_files
+    }
+    if stats.l2_files > max_l2 {
+      max_l2 = stats.l2_files
+    }
+    final_l0 = stats.l0_files
+    final_l1 = stats.l1_files
+    final_l2 = stats.l2_files
+  }
+  {
+    points,
+    l0_files: final_l0,
+    l1_files: final_l1,
+    l2_files: final_l2,
+    max_l0_files: max_l0,
+    max_l1_files: max_l1,
+    max_l2_files: max_l2,
+  }
+}
+
+///|
+pub(all) struct UnflushedControl {
+  expected : Array[(String, String)]
+  actual : Array[(String, String)]
+  detail : String?
+  caught : Bool
+}
+
+///|
+/// Deliberately wrong confirmation boundary: call `Db::put`, do not call the
+/// required `flush`, snapshot, and reopen. The returned control is "caught"
+/// when the expected acknowledged value is absent after recovery.
+///
+/// This is not a bug report against regolith: its published contract says a
+/// flush is the confirmation point. It proves the adapter is not accidentally
+/// treating an unconfirmed in-memory write as durable.
+pub fn unflushed_put_control() -> UnflushedControl raise AdapterError {
+  let adapter = RegolithAdapter::memory()
+  @engine.Db::put(adapter.db, @utf8.encode("ghost"), @utf8.encode("1")) catch {
+    error => raise AdapterError::Database(db_error_text(error))
+  }
+  let recovered = RegolithAdapter::from_image(adapter.snapshot())
+  let actual = recovered.observe()
+  let expected : Array[(String, String)] = [("ghost", "1")]
+  let detail = first_difference(expected, actual)
+  { expected, actual, detail, caught: detail is Some(_), }
+}
