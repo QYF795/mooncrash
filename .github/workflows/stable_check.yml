@@ -13,9 +13,18 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        include:
+          - os: ubuntu-latest
+            experimental: false
+          - os: windows-latest
+            experimental: false
+          - os: macos-latest
+            experimental: true
     runs-on: ${{ matrix.os }}
-    continue-on-error: false
+    # GitHub-hosted macOS capacity can leave a job queued until the 15-minute
+    # queue limit cancels it. Ubuntu and Windows remain required; macOS is a
+    # best-effort signal and never blocks the run.
+    continue-on-error: ${{ matrix.experimental }}
     steps:
       - uses: actions/checkout@v4
 

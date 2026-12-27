@@ -22,6 +22,7 @@ Final-acceptance candidate.
 - `stress`: 32 seeds × 24 steps now checks 800 boundaries + 1465 in-flight points (2265 total). NoSync detected 32/32, SplitBatch detected 26/32 via in-flight points.
 - `selftest` has 7 hard assertions, including two signature-preservation checks.
 - Core package remains free of third-party dependencies; regolith is scoped to the optional adapter package.
+- CI required matrix is Ubuntu + Windows. macOS stays in the matrix with `continue-on-error` after GitHub's macOS runner pool cancelled two queued attempts at the 15-minute queue limit; this is infrastructure capacity, not a test failure.
 
 ## 0.1.1 — 2026-12-27
 
