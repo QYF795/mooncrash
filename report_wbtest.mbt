@@ -7,16 +7,24 @@ test "report JSON: campaign parses with the core JSON parser" {
     _ => abort("campaign report is not a JSON object")
   }
   match obj.get("schema") {
-    Some(@json.Json::String(value)) => assert_eq(value, "mooncrash.campaign.v1")
+    Some(@json.Json::String(value)) => assert_eq(value, "mooncrash.campaign.v2")
     _ => fail("missing schema")
   }
   match obj.get("mode") {
     Some(@json.Json::String(value)) => assert_eq(value, "no_sync")
     _ => fail("missing mode")
   }
-  match obj.get("failed_points") {
+  match obj.get("boundary_failed") {
     Some(@json.Json::Number(value, ..)) => assert_eq(value, 7.0)
-    _ => fail("missing failed_points")
+    _ => fail("missing boundary_failed")
+  }
+  match obj.get("in_flight_failed") {
+    Some(@json.Json::Number(value, ..)) => assert_eq(value, 5.0)
+    _ => fail("missing in_flight_failed")
+  }
+  match obj.get("failed_checks") {
+    Some(@json.Json::Number(value, ..)) => assert_eq(value, 12.0)
+    _ => fail("missing failed_checks")
   }
   match obj.get("failure_free") {
     Some(@json.Json::False) => ()
@@ -25,6 +33,10 @@ test "report JSON: campaign parses with the core JSON parser" {
   match obj.get("points") {
     Some(@json.Json::Array(items)) => assert_eq(items.length(), 9)
     _ => fail("missing points")
+  }
+  match obj.get("in_flight_points") {
+    Some(@json.Json::Array(items)) => assert_eq(items.length(), 8)
+    _ => fail("missing in_flight_points")
   }
 }
 
@@ -57,5 +69,9 @@ test "report JSON: torn-tail and shrink reports parse and keep their counts" {
   match shrink_obj.get("steps") {
     Some(@json.Json::Array(items)) => assert_eq(items.length(), 1)
     _ => fail("missing shrink steps")
+  }
+  match shrink_obj.get("signature") {
+    Some(@json.Json::String(value)) => assert_eq(value, "boundary:missing")
+    _ => fail("missing shrink signature")
   }
 }

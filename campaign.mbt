@@ -13,19 +13,46 @@ pub(all) struct CrashPoint {
 }
 
 ///|
+/// One crash hypothesis while a high-level step is still executing. The
+/// caller has not received a return yet, so the only permitted recovered
+/// states are the state immediately before the step and the state after the
+/// whole step (the commit may have reached durable storage just before the
+/// crash). A state in between is evidence of a non-atomic step.
+pub(all) struct InFlightPoint {
+  step : Int32
+  operation : Int32
+  passed : Bool
+  detail : String?
+  expected_before : State
+  expected_after : State
+  actual : State
+}
+
+///|
 pub(all) struct Campaign {
   mode : Durability
   total_steps : Int32
   points : Array[CrashPoint]
+  in_flight : Array[InFlightPoint]
 }
 
 ///|
-pub fn Campaign::total_points(self : Campaign) -> Int32 {
+pub fn Campaign::boundary_total(self : Campaign) -> Int32 {
   self.points.length()
 }
 
 ///|
-pub fn Campaign::passed_points(self : Campaign) -> Int32 {
+pub fn Campaign::in_flight_total(self : Campaign) -> Int32 {
+  self.in_flight.length()
+}
+
+///|
+pub fn Campaign::total_checks(self : Campaign) -> Int32 {
+  self.boundary_total() + self.in_flight_total()
+}
+
+///|
+pub fn Campaign::boundary_passed(self : Campaign) -> Int32 {
   let mut n = 0
   for point in self.points {
     if point.passed {
@@ -36,18 +63,54 @@ pub fn Campaign::passed_points(self : Campaign) -> Int32 {
 }
 
 ///|
-pub fn Campaign::failed_points(self : Campaign) -> Int32 {
-  self.total_points() - self.passed_points()
+pub fn Campaign::in_flight_passed(self : Campaign) -> Int32 {
+  let mut n = 0
+  for point in self.in_flight {
+    if point.passed {
+      n = n + 1
+    }
+  }
+  n
+}
+
+///|
+pub fn Campaign::boundary_failed(self : Campaign) -> Int32 {
+  self.boundary_total() - self.boundary_passed()
+}
+
+///|
+pub fn Campaign::in_flight_failed(self : Campaign) -> Int32 {
+  self.in_flight_total() - self.in_flight_passed()
+}
+
+///|
+pub fn Campaign::passed_checks(self : Campaign) -> Int32 {
+  self.boundary_passed() + self.in_flight_passed()
+}
+
+///|
+pub fn Campaign::failed_checks(self : Campaign) -> Int32 {
+  self.total_checks() - self.passed_checks()
 }
 
 ///|
 pub fn Campaign::failure_free(self : Campaign) -> Bool {
-  self.failed_points() == 0
+  self.failed_checks() == 0
 }
 
 ///|
 pub fn Campaign::first_failure(self : Campaign) -> CrashPoint? {
   for point in self.points {
+    if !point.passed {
+      return Some(point)
+    }
+  }
+  None
+}
+
+///|
+pub fn Campaign::first_in_flight_failure(self : Campaign) -> InFlightPoint? {
+  for point in self.in_flight {
     if !point.passed {
       return Some(point)
     }
@@ -68,10 +131,54 @@ fn make_point(step : Int32, expected : State, actual : State) -> CrashPoint {
 }
 
 ///|
+fn option_detail_or_missing(detail : String?) -> String {
+  match detail {
+    Some(text) => text
+    None => "states differ"
+  }
+}
+
+///|
+fn make_in_flight_point(
+  step : Int32,
+  operation : Int32,
+  before : State,
+  after : State,
+  actual : State,
+) -> InFlightPoint {
+  let passed = state_equal(actual, before) || state_equal(actual, after)
+  let detail = if passed {
+    None
+  } else {
+    Some(
+      "in-flight discontinuity (vs before: " +
+      option_detail_or_missing(first_difference(before, actual)) +
+      "; vs after: " +
+      option_detail_or_missing(first_difference(after, actual)) +
+      ")",
+    )
+  }
+  {
+    step,
+    operation,
+    passed,
+    detail,
+    expected_before: state_clone(before),
+    expected_after: state_clone(after),
+    actual: state_clone(actual),
+  }
+}
+
+///|
 /// Run a workload while treating every returned step as acknowledged, and
 /// check recovery at every step boundary. `NoSync` is a deliberate negative
 /// control: acknowledged writes can still be lost because they were never
 /// synced. `SyncEach` is the matched safe implementation.
+///
+/// In addition to the boundary points, every mutating filesystem call made
+/// inside a step is recorded. At each such in-flight point, recovery may equal
+/// either the before-state or the after-state of that step, never an
+/// intermediate subset (which would mean the step was not atomic).
 pub fn run_campaign(
   steps : Array[Step],
   mode : Durability,
@@ -79,26 +186,64 @@ pub fn run_campaign(
   let store = WalStore::create(mode)
   let mut expected : State = []
   let points : Array[CrashPoint] = []
+  let in_flight : Array[InFlightPoint] = []
   points.push(make_point(0, expected, recover_wal_image(store.image())))
   for i = 0; i < steps.length(); i = i + 1 {
     let step = steps[i]
+    let before = state_clone(expected)
     let next = state_clone(expected)
     step.apply(next)
+    store.fs.begin_step_recording()
     match step {
       Put(key, value) => store.commit([WalOp::Set(key, value)])
       Delete(key) => store.commit([WalOp::Remove(key)])
       Batch(ops) => store.commit(ops)
       Flush => store.flush()
     }
+    let images = store.fs.take_recorded_images()
+    for j = 0; j < images.length(); j = j + 1 {
+      in_flight.push(
+        make_in_flight_point(
+          i + 1,
+          j + 1,
+          before,
+          next,
+          recover_wal_image(images[j]),
+        ),
+      )
+    }
     expected = next
     points.push(make_point(i + 1, expected, recover_wal_image(store.image())))
   }
-  { mode, total_steps: steps.length(), points, }
+  { mode, total_steps: steps.length(), points, in_flight, }
 }
 
 ///|
-fn campaign_has_failure(campaign : Campaign) -> Bool {
-  !campaign.failure_free()
+/// Coarse, stable failure class used by the signature-preserving shrinker.
+/// The exact key/value in a detail message is intentionally not part of the
+/// signature: shrinking is allowed to change which value proves the same bug.
+pub fn failure_signature(campaign : Campaign) -> String? {
+  match campaign.first_failure() {
+    Some(point) =>
+      match point.detail {
+        Some(detail) =>
+          if detail.has_prefix("missing ") {
+            Some("boundary:missing")
+          } else if detail.has_prefix("value mismatch") {
+            Some("boundary:value_mismatch")
+          } else if detail.has_prefix("unexpected ") {
+            Some("boundary:unexpected")
+          } else {
+            Some("boundary:other")
+          }
+        None => Some("boundary:other")
+      }
+    None =>
+      match campaign.first_in_flight_failure() {
+        Some(_) => Some("in_flight:discontinuity")
+        None => None
+      }
+  }
 }
 
 ///|
@@ -163,13 +308,14 @@ pub(all) struct ShrinkResult {
   trials : Int32
   reduced : Bool
   steps : Array[Step]
+  signature : String?
 }
 
 ///|
-/// Greedy 1-minimal delta debugging over workload steps. The failure
-/// predicate is "the campaign has at least one failed crash point"; this
-/// shrinks the trigger, not a specific failure signature. The result is tiny
-/// enough to paste into an issue or a regression fixture.
+/// Greedy 1-minimal delta debugging over workload steps. The predicate is
+/// "this campaign has the same coarse failure signature as the original".
+/// Candidates that merely produce a different failure class are rejected.
+/// The result is tiny enough to paste into an issue or a regression fixture.
 pub fn minimize_workload(
   steps : Array[Step],
   mode : Durability,
@@ -177,13 +323,15 @@ pub fn minimize_workload(
   let original = steps.length()
   let mut current = steps.copy()
   let mut trials = 0
-  if !campaign_has_failure(run_campaign(current, mode)) {
+  let target = failure_signature(run_campaign(current, mode))
+  if target is None {
     return {
       original_steps: original,
       minimal_steps: original,
       trials: 0,
       reduced: false,
       steps: current,
+      signature: target,
     }
   }
   let mut changed = true
@@ -198,7 +346,7 @@ pub fn minimize_workload(
         }
       }
       trials = trials + 1
-      if campaign_has_failure(run_campaign(candidate, mode)) {
+      if failure_signature(run_campaign(candidate, mode)) == target {
         current = candidate
         changed = true
       } else {
@@ -212,5 +360,6 @@ pub fn minimize_workload(
     trials,
     reduced: current.length() < original,
     steps: current,
+    signature: target,
   }
 }

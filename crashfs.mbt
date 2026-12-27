@@ -29,6 +29,7 @@ pub struct CrashFs {
   mut files : Array[File]
   mut durable_entries : Array[(String, Int32)]
   durable_content : Array[(Int32, Bytes)]
+  mut recorded_images : Array[Array[(String, Bytes)]]
 }
 
 ///|
@@ -47,12 +48,61 @@ pub fn CrashFs::new(initial : Array[(String, Bytes)]) -> CrashFs {
     entries.push((path, id))
     content.push((id, data))
   }
-  { next_id, files, durable_entries: entries, durable_content: content, }
+  {
+    next_id,
+    files,
+    durable_entries: entries,
+    durable_content: content,
+    recorded_images: [],
+  }
 }
 
 ///|
 pub fn CrashFs::empty() -> CrashFs {
   CrashFs::new([])
+}
+
+///|
+fn images_equal(a : Array[(String, Bytes)], b : Array[(String, Bytes)]) -> Bool {
+  if a.length() != b.length() {
+    return false
+  }
+  for i = 0; i < a.length(); i = i + 1 {
+    if a[i].0 != b[i].0 || a[i].1 != b[i].1 {
+      return false
+    }
+  }
+  true
+}
+
+///|
+/// Record the current durable view after a mutating filesystem call. Repeated
+/// identical images are collapsed; a crash while a write is only in the page
+/// cache is therefore represented once by the still-durable previous state.
+fn CrashFs::record_current(self : CrashFs) -> Unit {
+  let image = self.crash_image()
+  let n = self.recorded_images.length()
+  if n == 0 || !images_equal(self.recorded_images[n - 1], image) {
+    self.recorded_images.push(image)
+  }
+}
+
+///|
+/// Start a new high-level step. Images recorded by subsequent mutating calls
+/// become the in-flight crash points of that step.
+pub fn CrashFs::begin_step_recording(self : CrashFs) -> Unit {
+  self.recorded_images = []
+}
+
+///|
+/// Take and clear the in-flight images recorded since the last
+/// `begin_step_recording`.
+pub fn CrashFs::take_recorded_images(
+  self : CrashFs,
+) -> Array[Array[(String, Bytes)]] {
+  let out = self.recorded_images
+  self.recorded_images = []
+  out
 }
 
 ///|
@@ -123,6 +173,7 @@ pub fn CrashFs::write(
     buf.write_bytesview(old[end:])
   }
   self.files[i].data = buf.to_bytes()
+  self.record_current()
 }
 
 ///|
@@ -147,6 +198,7 @@ pub fn CrashFs::truncate(
     buf.write_byte(0)
   }
   self.files[i].data = buf.to_bytes()
+  self.record_current()
 }
 
 ///|
@@ -157,6 +209,7 @@ pub fn CrashFs::create(self : CrashFs, path : String) -> Unit raise FsError {
   let id = self.next_id
   self.next_id = self.next_id + 1
   self.files.push({ path, id, data: b"", })
+  self.record_current()
 }
 
 ///|
@@ -171,6 +224,7 @@ pub fn CrashFs::remove(self : CrashFs, path : String) -> Unit raise FsError {
     }
   }
   self.files = keep
+  self.record_current()
 }
 
 ///|
@@ -196,6 +250,7 @@ pub fn CrashFs::rename(
   let moving = self.files[i]
   keep.push({ path: to, id: moving.id, data: moving.data, })
   self.files = keep
+  self.record_current()
 }
 
 ///|
@@ -210,6 +265,7 @@ pub fn CrashFs::sync_file(self : CrashFs, path : String) -> Unit raise FsError {
     Some(k) => self.durable_content[k] = (file.id, file.data)
     None => self.durable_content.push((file.id, file.data))
   }
+  self.record_current()
 }
 
 ///|
@@ -220,6 +276,7 @@ pub fn CrashFs::sync_dir(self : CrashFs) -> Unit {
     entries.push((file.path, file.id))
   }
   self.durable_entries = entries
+  self.record_current()
 }
 
 ///|

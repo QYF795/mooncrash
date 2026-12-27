@@ -26,7 +26,7 @@ test "batch step: several operations commit atomically at one boundary" {
   ]
   let safe = @mooncrash.run_campaign(steps, @mooncrash.Durability::SyncEach)
   assert_true(safe.failure_free())
-  assert_eq(safe.total_points(), 4)
+  assert_eq(safe.boundary_total(), 4)
   assert_eq(safe.points[2].expected, [("a", "final"), ("b", "2")])
   assert_eq(safe.points[2].actual, [("a", "final"), ("b", "2")])
   let torn = @mooncrash.torn_tail_report(steps)
@@ -80,13 +80,19 @@ test "wal: the two modes differ only in durability; clean reads match" {
   let steps = @mooncrash.showcase_workload()
   let safe = @mooncrash.run_campaign(steps, @mooncrash.Durability::SyncEach)
   assert_true(safe.failure_free())
-  assert_eq(safe.total_points(), steps.length() + 1)
-  assert_eq(safe.passed_points(), steps.length() + 1)
+  assert_eq(safe.boundary_total(), steps.length() + 1)
+  assert_eq(safe.boundary_passed(), steps.length() + 1)
+  assert_eq(safe.in_flight_total(), 15)
+  assert_eq(safe.in_flight_passed(), 15)
+  assert_eq(safe.total_checks(), 24)
 
   let lossy = @mooncrash.run_campaign(steps, @mooncrash.Durability::NoSync)
   assert_true(!lossy.failure_free())
-  assert_eq(lossy.total_points(), steps.length() + 1)
-  assert_eq(lossy.passed_points(), 2)
+  assert_eq(lossy.boundary_total(), steps.length() + 1)
+  assert_eq(lossy.boundary_passed(), 2)
+  assert_eq(lossy.in_flight_total(), 8)
+  assert_eq(lossy.in_flight_passed(), 3)
+  assert_eq(lossy.failed_checks(), 12)
   let first = lossy.first_failure()
   assert_true(first is Some(_))
   if first is Some(point) {
@@ -127,6 +133,7 @@ test "shrink: no-sync failure reduces to a single committed put" {
   assert_eq(result.minimal_steps, 1)
   assert_eq(result.steps.length(), 1)
   assert_true(result.steps[0] is @mooncrash.Step::Put(_, _))
+  assert_eq(result.signature, Some("boundary:missing"))
 }
 
 ///|
@@ -136,12 +143,15 @@ test "reports: JSON records the verdict and a reproducible script" {
     @mooncrash.Durability::NoSync,
   )
   let json = campaign.to_json()
-  assert_true(json.contains("\"schema\": \"mooncrash.campaign.v1\""))
+  assert_true(json.contains("\"schema\": \"mooncrash.campaign.v2\""))
   assert_true(json.contains("\"mode\": \"no_sync\""))
-  assert_true(json.contains("\"failed_points\": 7"))
+  assert_true(json.contains("\"boundary_failed\": 7"))
+  assert_true(json.contains("\"in_flight_failed\": 5"))
+  assert_true(json.contains("\"failed_checks\": 12"))
   let shrunk = @mooncrash.minimize_workload(
     @mooncrash.showcase_workload(),
     @mooncrash.Durability::NoSync,
   )
   assert_true(@mooncrash.steps_script(shrunk.steps).has_prefix("put "))
+  assert_true(shrunk.to_json().contains("\"signature\": \"boundary:missing\""))
 }

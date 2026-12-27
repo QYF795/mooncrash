@@ -3,6 +3,10 @@
 pub(all) enum Durability {
   SyncEach
   NoSync
+  /// Adversarial negative control: a batch is split into one synced record
+  /// per operation. Whole-step boundaries pass; only an in-flight check can
+  /// notice that the supposedly atomic batch was partially committed.
+  SplitBatch
 }
 
 ///|
@@ -10,6 +14,7 @@ pub fn Durability::label(self : Durability) -> String {
   match self {
     SyncEach => "sync_each"
     NoSync => "no_sync"
+    SplitBatch => "split_batch"
   }
 }
 
@@ -208,11 +213,22 @@ pub fn WalStore::commit(
   self : WalStore,
   ops : Array[WalOp],
 ) -> Unit raise FsError {
-  let old = self.fs.read("wal")
-  let record = encode_record(ops)
-  self.fs.write("wal", old.length(), record)
-  if self.mode is SyncEach {
-    self.fs.sync_file("wal")
+  match self.mode {
+    SyncEach => {
+      let old = self.fs.read("wal")
+      self.fs.write("wal", old.length(), encode_record(ops))
+      self.fs.sync_file("wal")
+    }
+    NoSync => {
+      let old = self.fs.read("wal")
+      self.fs.write("wal", old.length(), encode_record(ops))
+    }
+    SplitBatch =>
+      for op in ops {
+        let old = self.fs.read("wal")
+        self.fs.write("wal", old.length(), encode_record([op]))
+        self.fs.sync_file("wal")
+      }
   }
 }
 

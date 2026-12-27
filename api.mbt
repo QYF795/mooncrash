@@ -189,6 +189,22 @@ pub fn showcase_workload() -> Array[Step] {
 }
 
 ///|
+/// A workload built around multi-operation atomic batches. It passes every
+/// whole-step boundary even under `SplitBatch`; the in-flight checks are what
+/// expose that the adversarial store split one batch into several records.
+pub fn batch_workload() -> Array[Step] {
+  [
+    Step::Batch([
+      WalOp::Set("alpha", "1"),
+      WalOp::Set("beta", "2"),
+      WalOp::Set("alpha", "11"),
+    ]),
+    Step::Flush,
+    Step::Batch([WalOp::Remove("beta"), WalOp::Set("gamma", "3")]),
+  ]
+}
+
+///|
 fn xorshift32(state : UInt32) -> UInt32 {
   let mut x = state
   x = x ^ (x << 13)

@@ -38,26 +38,54 @@ fn point_json(point : CrashPoint) -> @json.Json {
 }
 
 ///|
+fn in_flight_point_json(point : InFlightPoint) -> @json.Json {
+  let detail = match point.detail {
+    Some(text) => @json.Json::string(text)
+    None => @json.Json::null()
+  }
+  @json.Json::object({
+    "step": @json.Json::number(point.step.to_double()),
+    "operation": @json.Json::number(point.operation.to_double()),
+    "passed": @json.Json::boolean(point.passed),
+    "detail": detail,
+    "expected_before": state_json(point.expected_before),
+    "expected_after": state_json(point.expected_after),
+    "actual": state_json(point.actual),
+  })
+}
+
+///|
 pub fn Campaign::to_json(self : Campaign) -> String {
   let points : Array[@json.Json] = []
   for point in self.points {
     points.push(point_json(point))
   }
+  let in_flight_points : Array[@json.Json] = []
+  for point in self.in_flight {
+    in_flight_points.push(in_flight_point_json(point))
+  }
   @json.Json::object({
-    "schema": @json.Json::string("mooncrash.campaign.v1"),
+    "schema": @json.Json::string("mooncrash.campaign.v2"),
     "mode": @json.Json::string(self.mode.label()),
     "total_steps": @json.Json::number(self.total_steps.to_double()),
-    "total_points": @json.Json::number(self.total_points().to_double()),
-    "passed_points": @json.Json::number(self.passed_points().to_double()),
-    "failed_points": @json.Json::number(self.failed_points().to_double()),
+    "boundary_total": @json.Json::number(self.boundary_total().to_double()),
+    "boundary_passed": @json.Json::number(self.boundary_passed().to_double()),
+    "boundary_failed": @json.Json::number(self.boundary_failed().to_double()),
+    "in_flight_total": @json.Json::number(self.in_flight_total().to_double()),
+    "in_flight_passed": @json.Json::number(self.in_flight_passed().to_double()),
+    "in_flight_failed": @json.Json::number(self.in_flight_failed().to_double()),
+    "total_checks": @json.Json::number(self.total_checks().to_double()),
+    "passed_checks": @json.Json::number(self.passed_checks().to_double()),
+    "failed_checks": @json.Json::number(self.failed_checks().to_double()),
     "failure_free": @json.Json::boolean(self.failure_free()),
     "points": @json.Json::array(points),
+    "in_flight_points": @json.Json::array(in_flight_points),
   }).stringify(indent=2)
 }
 
 ///|
 pub fn Campaign::summary(self : Campaign) -> String {
-  "\{self.mode.label()}: \{self.passed_points()}/\{self.total_points()} crash points passed, \{self.failed_points()} failed"
+  "\{self.mode.label()}: \{self.passed_checks()}/\{self.total_checks()} checks passed (\{self.boundary_passed()}/\{self.boundary_total()} boundary + \{self.in_flight_passed()}/\{self.in_flight_total()} in-flight), \{self.failed_checks()} failed"
 }
 
 ///|
@@ -72,6 +100,16 @@ pub fn Campaign::to_text(self : Campaign) -> String {
         None => "unknown mismatch"
       }
       out = out + "\n  FAIL boundary \{point.step}: \{detail}"
+    }
+  }
+  for point in self.in_flight {
+    if !point.passed {
+      let detail = match point.detail {
+        Some(text) => text
+        None => "unknown in-flight mismatch"
+      }
+      out = out +
+        "\n  FAIL in-flight step \{point.step} op \{point.operation}: \{detail}"
     }
   }
   out
@@ -100,19 +138,28 @@ pub fn TornReport::summary(self : TornReport) -> String {
 
 ///|
 pub fn ShrinkResult::to_json(self : ShrinkResult) -> String {
+  let signature = match self.signature {
+    Some(value) => @json.Json::string(value)
+    None => @json.Json::null()
+  }
   @json.Json::object({
-    "schema": @json.Json::string("mooncrash.shrink.v1"),
+    "schema": @json.Json::string("mooncrash.shrink.v2"),
     "original_steps": @json.Json::number(self.original_steps.to_double()),
     "minimal_steps": @json.Json::number(self.minimal_steps.to_double()),
     "trials": @json.Json::number(self.trials.to_double()),
     "reduced": @json.Json::boolean(self.reduced),
+    "signature": signature,
     "steps": steps_json(self.steps),
   }).stringify(indent=2)
 }
 
 ///|
 pub fn ShrinkResult::summary(self : ShrinkResult) -> String {
-  "shrink: \{self.original_steps} -> \{self.minimal_steps} steps in \{self.trials} trials"
+  let signature = match self.signature {
+    Some(value) => value
+    None => "none"
+  }
+  "shrink [\{signature}]: \{self.original_steps} -> \{self.minimal_steps} steps in \{self.trials} trials"
 }
 
 ///|

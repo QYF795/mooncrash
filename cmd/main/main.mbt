@@ -26,7 +26,7 @@ fn command_of(args : Array[String]) -> String {
 ///|
 fn print_help() -> Unit {
   println(
-    "MoonCrash 0.1.0 - crash-boundary testing for durable MoonBit code\n\nCommands:\n  demo [--json]      run safe, lossy and torn-tail demonstrations\n  selftest [--json]  assert that the harness catches the negative control\n  torn [--json]      run the byte-prefix torn-tail check\n  shrink [--json]    reduce the no-sync counterexample\n  stress [--json]    run 32 deterministic generated workloads\n  help               show this text",
+    "MoonCrash 0.2.0 - crash-boundary testing for durable MoonBit code\n\nCommands:\n  demo [--json]      run safe, lossy and adversarial demonstrations\n  selftest [--json]  assert that the harness catches all negative controls\n  torn [--json]      run the byte-prefix torn-tail check\n  shrink [--json]    reduce the no-sync counterexample, keeping its signature\n  stress [--json]    run 32 deterministic generated workloads\n  help               show this text",
   )
 }
 
@@ -35,6 +35,10 @@ fn demo_command(as_json : Bool) -> Int32 raise @mooncrash.FsError {
   let steps = @mooncrash.showcase_workload()
   let safe = @mooncrash.run_campaign(steps, @mooncrash.Durability::SyncEach)
   let lossy = @mooncrash.run_campaign(steps, @mooncrash.Durability::NoSync)
+  let split = @mooncrash.run_campaign(
+    @mooncrash.batch_workload(),
+    @mooncrash.Durability::SplitBatch,
+  )
   let torn = @mooncrash.torn_tail_report(steps)
   let shrunk = @mooncrash.minimize_workload(
     steps,
@@ -42,16 +46,20 @@ fn demo_command(as_json : Bool) -> Int32 raise @mooncrash.FsError {
   )
   let verdict_ok = safe.failure_free() &&
     !lossy.failure_free() &&
+    split.boundary_failed() == 0 &&
+    split.in_flight_failed() > 0 &&
     torn.failure_free() &&
     shrunk.reduced
   if as_json {
     println(
-      "{\n\"schema\": \"mooncrash.demo.v1\",\n\"verdict_ok\": " +
+      "{\n\"schema\": \"mooncrash.demo.v2\",\n\"verdict_ok\": " +
       (if verdict_ok { "true" } else { "false" }) +
       ",\n\"safe\": " +
       safe.to_json() +
       ",\n\"negative_control\": " +
       lossy.to_json() +
+      ",\n\"split_batch_negative_control\": " +
+      split.to_json() +
       ",\n\"torn_tail\": " +
       torn.to_json() +
       ",\n\"shrink\": " +
@@ -59,21 +67,24 @@ fn demo_command(as_json : Bool) -> Int32 raise @mooncrash.FsError {
       "\n}",
     )
   } else {
-    println("MoonCrash 0.1.0 - reference WAL demonstration")
+    println("MoonCrash 0.2.0 - reference WAL demonstration")
     println(
-      "workload: \{steps.length()} steps, checked at every step boundary plus the initial boundary",
+      "workload: \{steps.length()} steps, checked at every step boundary plus in-flight filesystem mutations",
     )
     println("")
     println(safe.to_text())
     println("")
     println(lossy.to_text())
     println("")
+    println("split-batch adversarial policy on 3-step batch workload:")
+    println(split.to_text())
+    println("")
     println(torn.summary())
     println(shrunk.to_text())
     println("")
     if verdict_ok {
       println(
-        "VERDICT: PASS - safe policy survives every boundary; no-sync negative control is caught and shrunk.",
+        "VERDICT: PASS - safe passes; no-sync and split-batch negative controls are caught.",
       )
     } else {
       println(
@@ -93,6 +104,15 @@ fn selftest_command(as_json : Bool) -> Int32 raise @mooncrash.FsError {
   let steps = @mooncrash.showcase_workload()
   let safe = @mooncrash.run_campaign(steps, @mooncrash.Durability::SyncEach)
   let lossy = @mooncrash.run_campaign(steps, @mooncrash.Durability::NoSync)
+  let split_steps = @mooncrash.batch_workload()
+  let split = @mooncrash.run_campaign(
+    split_steps,
+    @mooncrash.Durability::SplitBatch,
+  )
+  let split_shrunk = @mooncrash.minimize_workload(
+    split_steps,
+    @mooncrash.Durability::SplitBatch,
+  )
   let torn = @mooncrash.torn_tail_report(steps)
   let shrunk = @mooncrash.minimize_workload(
     steps,
@@ -102,14 +122,31 @@ fn selftest_command(as_json : Bool) -> Int32 raise @mooncrash.FsError {
     Some(point) => point.step == 1 && point.detail == Some("missing alpha=1")
     None => false
   }
+  let split_shape_ok = split.boundary_failed() == 0 &&
+    split.in_flight_failed() > 0 &&
+    !split.failure_free()
+  let split_shrink_ok = split_shrunk.reduced &&
+    split_shrunk.signature == Some("in_flight:discontinuity") &&
+    split_shrunk.minimal_steps == 1
   let checks = [
-    ("safe policy passes every crash boundary", safe.failure_free()),
+    (
+      "safe policy passes every boundary and in-flight check",
+      safe.failure_free(),
+    ),
     ("no-sync negative control is rejected", !lossy.failure_free()),
     ("first no-sync failure is step 1: missing alpha=1", first_is_step_one),
+    (
+      "split-batch passes whole-step boundaries but fails in-flight atomicity", split_shape_ok,
+    ),
     ("torn-tail scan accepts every byte prefix", torn.failure_free()),
     (
-      "shrinker finds a smaller still-failing workload",
-      shrunk.reduced && shrunk.minimal_steps < shrunk.original_steps,
+      "shrinker preserves the boundary:missing failure signature",
+      shrunk.reduced &&
+      shrunk.minimal_steps < shrunk.original_steps &&
+      shrunk.signature == Some("boundary:missing"),
+    ),
+    (
+      "shrinker preserves in_flight:discontinuity for split-batch", split_shrink_ok,
     ),
   ]
   let mut ok = true
@@ -129,7 +166,7 @@ fn selftest_command(as_json : Bool) -> Int32 raise @mooncrash.FsError {
     }
     let joined = items.join(",\n  ")
     println(
-      "{\n  \"schema\": \"mooncrash.selftest.v1\",\n  \"ok\": " +
+      "{\n  \"schema\": \"mooncrash.selftest.v2\",\n  \"ok\": " +
       (if ok { "true" } else { "false" }) +
       ",\n  \"checks\": [\n  " +
       joined +
@@ -188,23 +225,33 @@ fn stress_command(as_json : Bool) -> Int32 raise @mooncrash.FsError {
   let length = 24
   let mut safe_passed = 0
   let mut negative_caught = 0
-  let mut safe_points = 0
+  let mut split_caught = 0
+  let mut boundary_checks = 0
+  let mut in_flight_checks = 0
   for seed = 1; seed <= seeds; seed = seed + 1 {
     let steps = @mooncrash.generated_workload(seed, length)
     let safe = @mooncrash.run_campaign(steps, @mooncrash.Durability::SyncEach)
     let lossy = @mooncrash.run_campaign(steps, @mooncrash.Durability::NoSync)
+    let split = @mooncrash.run_campaign(
+      steps,
+      @mooncrash.Durability::SplitBatch,
+    )
     if safe.failure_free() {
       safe_passed = safe_passed + 1
     }
     if !lossy.failure_free() && !lossy.points[length].passed {
       negative_caught = negative_caught + 1
     }
-    safe_points = safe_points + safe.total_points()
+    if split.boundary_failed() == 0 && split.in_flight_failed() > 0 {
+      split_caught = split_caught + 1
+    }
+    boundary_checks = boundary_checks + safe.boundary_total()
+    in_flight_checks = in_flight_checks + safe.in_flight_total()
   }
-  let ok = safe_passed == seeds && negative_caught == seeds
+  let ok = safe_passed == seeds && negative_caught == seeds && split_caught > 0
   if as_json {
     println(
-      "{\n  \"schema\": \"mooncrash.stress.v1\",\n  \"seeds\": \{seeds},\n  \"steps_per_seed\": \{length},\n  \"safe_campaigns_passed\": \{safe_passed},\n  \"negative_controls_caught\": \{negative_caught},\n  \"safe_points_checked\": \{safe_points},\n  \"ok\": " +
+      "{\n  \"schema\": \"mooncrash.stress.v3\",\n  \"seeds\": \{seeds},\n  \"steps_per_seed\": \{length},\n  \"safe_campaigns_passed\": \{safe_passed},\n  \"negative_controls_caught\": \{negative_caught},\n  \"split_batch_cases_caught\": \{split_caught},\n  \"boundary_checks\": \{boundary_checks},\n  \"in_flight_checks\": \{in_flight_checks},\n  \"total_checks\": \{boundary_checks + in_flight_checks},\n  \"ok\": " +
       (if ok { "true" } else { "false" }) +
       "\n}",
     )
@@ -212,10 +259,13 @@ fn stress_command(as_json : Bool) -> Int32 raise @mooncrash.FsError {
     println("MoonCrash stress")
     println("seeds: \{seeds}, steps per seed: \{length}")
     println(
-      "safe campaigns: \{safe_passed}/\{seeds} (\{safe_points} crash points, 0 failed)",
+      "safe campaigns: \{safe_passed}/\{seeds} (\{boundary_checks} boundary + \{in_flight_checks} in-flight checks, 0 failed)",
     )
     println(
       "no-sync negative controls detected at last boundary: \{negative_caught}/\{seeds}",
+    )
+    println(
+      "split-batch whole-boundary pass but in-flight failure: \{split_caught}/\{seeds}",
     )
     println(if ok { "STRESS: PASS" } else { "STRESS: FAIL" })
   }
