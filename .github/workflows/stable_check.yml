@@ -40,11 +40,11 @@ jobs:
 
       - name: moon test
         run: |
-          moon test --target all
+          moon test --target all --deny-warn
 
       - name: moon test --release
         run: |
-          moon test --target all --release
+          moon test --target all --release --deny-warn
 
       - name: MoonCrash selftest
         run: |
@@ -57,3 +57,7 @@ jobs:
       - name: MoonCrash quickstart
         run: |
           moon run examples/quickstart --target wasm-gc
+
+      - name: MoonCrash regolith adapter demo
+        run: |
+          moon run examples/regolith_demo --target wasm-gc
