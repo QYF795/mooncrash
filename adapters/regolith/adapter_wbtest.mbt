@@ -18,3 +18,29 @@ test "regolith adapter: a put without flush is not treated as durable" {
   assert_eq(control.actual, [])
   assert_eq(control.detail, Some("missing ghost=1"))
 }
+
+///|
+test "regolith adapter: report JSON parses and records compaction coverage" {
+  let report = run_regolith_campaign(regolith_workload())
+  let parsed = try! @json.parse(report.to_json())
+  let obj = match parsed {
+    @json.Json::Object(value) => value
+    _ => abort("regolith report is not a JSON object")
+  }
+  match obj.get("schema") {
+    Some(@json.Json::String(value)) => assert_eq(value, "mooncrash.regolith.v1")
+    _ => fail("missing schema")
+  }
+  match obj.get("passed_points") {
+    Some(@json.Json::Number(value, ..)) => assert_eq(value, 8.0)
+    _ => fail("missing passed_points")
+  }
+  match obj.get("max_l2_files") {
+    Some(@json.Json::Number(value, ..)) => assert_true(value > 0.0)
+    _ => fail("missing max_l2_files")
+  }
+  match obj.get("points") {
+    Some(@json.Json::Array(items)) => assert_eq(items.length(), 8)
+    _ => fail("missing points")
+  }
+}

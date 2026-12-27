@@ -1,4 +1,5 @@
 import {
   "QYF795/regolith" @engine,
   "moonbitlang/core/encoding/utf8",
+  "moonbitlang/core/json",
 }

@@ -285,6 +285,62 @@ pub fn RegolithReport::to_text(self : RegolithReport) -> String {
 }
 
 ///|
+fn regolith_state_json(state : Array[(String, String)]) -> @json.Json {
+  let items : Array[@json.Json] = []
+  for entry in state {
+    let (key, value) = entry
+    items.push(
+      @json.Json::object({
+        "key": @json.Json::string(key),
+        "value": @json.Json::string(value),
+      }),
+    )
+  }
+  @json.Json::array(items)
+}
+
+///|
+pub fn RegolithReport::to_json(self : RegolithReport) -> String {
+  let points : Array[@json.Json] = []
+  for point in self.points {
+    let detail = match point.detail {
+      Some(text) => @json.Json::string(text)
+      None => @json.Json::null()
+    }
+    points.push(
+      @json.Json::object({
+        "step": @json.Json::number(point.step.to_double()),
+        "passed": @json.Json::boolean(point.passed),
+        "detail": detail,
+        "expected": regolith_state_json(point.expected),
+        "actual": regolith_state_json(point.actual),
+      }),
+    )
+  }
+  @json.Json::object({
+    "schema": @json.Json::string("mooncrash.regolith.v1"),
+    "engine": @json.Json::string("regolith@0.5.2"),
+    "storage": @json.Json::string("Storage::Memory"),
+    "durability_contract": @json.Json::string(
+      "confirmed flush (process-crash level)",
+    ),
+    "total_points": @json.Json::number(self.total_points().to_double()),
+    "passed_points": @json.Json::number(self.passed_points().to_double()),
+    "failed_points": @json.Json::number(self.failed_points().to_double()),
+    "failure_free": @json.Json::boolean(self.failure_free()),
+    "max_l0_files": @json.Json::number(self.max_l0_files.to_double()),
+    "max_l1_files": @json.Json::number(self.max_l1_files.to_double()),
+    "max_l2_files": @json.Json::number(self.max_l2_files.to_double()),
+    "final_files": @json.Json::object({
+      "l0": @json.Json::number(self.l0_files.to_double()),
+      "l1": @json.Json::number(self.l1_files.to_double()),
+      "l2": @json.Json::number(self.l2_files.to_double()),
+    }),
+    "points": @json.Json::array(points),
+  }).stringify(indent=2)
+}
+
+///|
 /// A deterministic real-engine workload: single-key puts/deletes, one atomic
 /// mixed batch, and later overwrite/delete/put transactions. Every step ends
 /// in the engine's own `flush` confirmation. Tuning options deliberately
