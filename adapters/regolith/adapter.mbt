@@ -675,6 +675,11 @@ pub fn RegolithStress::to_text(self : RegolithStress) -> String {
 }
 
 ///|
+pub fn RegolithStress::failure_free(self : RegolithStress) -> Bool {
+  self.failed == 0 && self.in_flight_failed == 0
+}
+
+///|
 /// Deterministic real-engine pressure: convert seeds 1..seed_count of the
 /// MoonCrash generator into confirmed regolith transactions and reopen from a
 /// fresh Storage::Memory snapshot after every flush boundary.

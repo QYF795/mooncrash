@@ -1,6 +1,6 @@
 # Storage adapter contract
 
-**Status (v0.4.0): two real adapters implement this contract, now with a shared `AdapterReport` / `CrashPoint` / `InFlightPoint` / `failure_signature` contract and formal JSON Schema.**
+**Status (v0.4.1): two real adapters implement this contract, now with a shared `AdapterReport` / `CrashPoint` / `InFlightPoint` / `failure_signature` contract and formal JSON Schema.**
 
 - `QYF795/regolith@0.5.2` over `Storage::Memory`. 8-step workload **24/24** (8 confirmed-flush boundaries + 16 adapter-level in-flight); generated 32 × 24 = **768 boundaries + 1536 in-flight**; compaction peaks L0=1 / L1=2 / L2=2; official `FailpointStorage` TornWrite-WAL probe recovers to before. Implementation: [`adapters/regolith/`](../adapters/regolith/).
 - `Nanaloveyuki/vellum@0.5.1`, native-only, with real disk page file and sibling `.wal`. 8-step workload **37/37** (9 confirmed transaction boundaries + 28 adapter-level in-flight); fresh-directory reopen; main file 8192 bytes; uncommitted-put control is caught. Implementation: [`adapters/vellum/`](../adapters/vellum/).
@@ -50,7 +50,7 @@ Output: **24/24 checks** (8 confirmed-flush + 16 adapter-level in-flight); peak 
 
 ## Implemented mechanism: vellum on real native files
 
-- `VellumAdapter::new()` creates a workspace-local unique directory (this environment's MoonBit native process cannot use the system temp directory); each `apply_step` opens a real `@vellum.Db`, runs `begin -> put/delete -> commit -> close`.
+- `VellumAdapter::new()` prefers the system temp directory, falling back to `MOONCRASH_VELLUM_TMPDIR` or a cwd-local `.mooncrash-vellum-*` directory when the native process cannot write the temp directory; each `apply_step` opens a real `@vellum.Db`, runs `begin -> put/delete -> commit -> close`.
 - `snapshot()` copies the actual page file and `.wal` bytes; `from_image(image)` writes them to a fresh directory; `observe()` calls real `@vellum.open`, `begin`, `scan_prefix(b"")` and returns the sorted state. The campaign reuses one cleared scratch directory to avoid exhausting Windows temp directories.
 - `run_vellum_campaign(vellum_workload())` checks 8 steps plus boundary 0 = **9 boundaries + 28 in-flight = 37/37**; main file peak/final = 8192 bytes, at most 2 real files.
 - `uncommitted_put_control()` puts but closes without commit; the re-opened state lacks `ghost=1`, so the negative control is caught.

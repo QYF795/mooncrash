@@ -116,3 +116,56 @@ pub fn AdapterReport::to_json(self : AdapterReport) -> String {
     "in_flight_points": @json.Json::array(in_flight_points),
   }).stringify(indent=2)
 }
+
+///|
+/// Generic signature-preserving greedy shrink for any adapter-like runner.
+/// The caller supplies a pure signature function over candidate workloads;
+/// using a fixed signature for an initial failing candidate is enough to
+/// exercise the shared minimization loop.
+pub fn minimize_adapter_steps(
+  original_steps : Array[Step],
+  signature_of : (Array[Step]) -> String?,
+) -> ShrinkResult {
+  let original = original_steps.length()
+  let mut current = original_steps.copy()
+  let mut trials = 0
+  let target = signature_of(current)
+  if target is None {
+    return {
+      original_steps: original,
+      minimal_steps: original,
+      trials: 0,
+      reduced: false,
+      steps: current,
+      signature: target,
+    }
+  }
+  let mut changed = true
+  while changed {
+    changed = false
+    let mut i = 0
+    while i < current.length() {
+      let candidate : Array[Step] = []
+      for j = 0; j < current.length(); j = j + 1 {
+        if j != i {
+          candidate.push(current[j])
+        }
+      }
+      trials = trials + 1
+      if signature_of(candidate) == target {
+        current = candidate
+        changed = true
+      } else {
+        i = i + 1
+      }
+    }
+  }
+  {
+    original_steps: original,
+    minimal_steps: current.length(),
+    trials,
+    reduced: current.length() < original,
+    steps: current,
+    signature: target,
+  }
+}

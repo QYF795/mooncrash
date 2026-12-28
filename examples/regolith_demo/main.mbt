@@ -5,6 +5,10 @@ fn main {
   let report = try! @regolith.run_regolith_campaign(
     @regolith.regolith_workload(),
   )
+  if args.contains("--contract-json") {
+    println(report.to_adapter_report().to_json())
+    return
+  }
   if as_json {
     println(report.to_json())
   } else {

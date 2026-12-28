@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.4.1 — 2026-12-28
+
+### Fixed
+
+- `examples/regolith_stress` now checks `RegolithStress::failure_free()` instead of only boundary `failed`; an in-flight failure now makes the standalone stress command fail too.
+- Vellum scratch directories prefer the system temp directory again and fall back to `MOONCRASH_VELLUM_TMPDIR` or cwd-local `.mooncrash-vellum-*` only when the native process cannot use temp.
+
+### Added
+
+- `examples/regolith_demo -- --contract-json` emits the shared `mooncrash.adapter.v1` report; `docs/evidence/adapter.json` is now validated by the formal JSON Schema (7/7 evidence JSON valid).
+- `RegolithStress::failure_free` public predicate.
+- `minimize_adapter_steps` shared callback shrink loop, plus a regression where a real regolith report with a stale boundary expectation shrinks 8→2 preserving `boundary:unexpected` (10 trials).
+- Tests: wasm/wasm-gc/js 34 each, native 36 (138 target-test runs).
+
+### Still explicit
+
+- Adapter-specific shrink is only smoke-tested on safe workloads; no natural failing real-engine workload demonstrates reduction. The shared failure signature and report contract are exercised, but this remains an evidence gap.
+- macOS optional workflow was manually triggered for v0.4.0 and was again cancelled while queued; latest required CI is Ubuntu + Windows only.
+
 ## 0.4.0 — 2026-12-28
 
 ### Added

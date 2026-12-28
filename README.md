@@ -4,9 +4,9 @@
 
 ![CI](https://github.com/QYF795/mooncrash/actions/workflows/stable_check.yml/badge.svg)
 
-> 状态：**0.4.0 · 结项候选版本**。核心验证逻辑零第三方依赖；两个可选 adapter 使用固定版本 `QYF795/regolith@0.5.2` 与 `Nanaloveyuki/vellum@0.5.1`（后者仅 native、使用真实文件）。它验证的是模型化/进程级持久性，不是硬件掉电证明。
+> 状态：**0.4.1 · 结项候选版本**。核心验证逻辑零第三方依赖；两个可选 adapter 使用固定版本 `QYF795/regolith@0.5.2` 与 `Nanaloveyuki/vellum@0.5.1`（后者仅 native、使用真实文件）。它验证的是模型化/进程级持久性，不是硬件掉电证明。
 >
-> Mooncakes：`moon add QYF795/mooncrash@0.4.0`。
+> Mooncakes：`moon add QYF795/mooncrash@0.4.1`。
 >
 > 依赖口径：**核心验证逻辑**仍只依赖 MoonBit core；但整个模块声明了两个可选 adapter 的固定依赖（regolith、vellum 及其小量传递依赖）。原申报书的“零第三方依赖”应理解为只指核心库，不能理解为整个模块不安装任何第三方包。
 
@@ -93,7 +93,7 @@ MoonCrash 因此不做另一个通用 WAL/KV，而是做 **oracle 与故障边�
 
 **和相邻工作的边界：** 不是输入 fuzzer、不是分布式节点模拟器、不是形式化证明器。当前也不模拟硬件控制器、真实内核掉电或并发线程。详见 [docs/design.md](docs/design.md)。
 
-## v0.4.0 已交付
+## v0.4.1 已交付
 
 | 能力 | 状态 | 可复核证据 |
 |---|---|---|
@@ -112,7 +112,7 @@ MoonCrash 因此不做另一个通用 WAL/KV，而是做 **oracle 与故障边�
 | 通用部分写 oracle | 完成 | 逐次 write 的每个 record 字节前缀：showcase **221/221**（7 writes）、多操作 Batch **107/107**（2 writes）、seed 7 生成 workload **748/748**（22 writes）全部合法 |
 | 共享 adapter 报告契约 | 完成 | 两个 adapter 用共同 `AdapterReport`、`CrashPoint`/`InFlightPoint` 与 `failure_signature`；`mooncrash.adapter.v1` JSON；不再各自只是独立报告方言 |
 | 机器可读报告 | 完成 | 正式 JSON Schema Draft 2020-12 bundle 覆盖 campaign/torn/shrink/stress/selftest/demo/adapter/regolith/negative_control/controls/partial_write；全部 evidence 由 `jsonschema` 验证 |
-| 回归网 | 完成 | wasm/wasm-gc/js 各 33 个测试、native 35 个（含 vellum 的 2 个），**134 次 target-test** 全过；CI 必过项为 Ubuntu/Windows；macOS 仅通过单独的 `macos-optional` workflow 手动运行 |
+| 回归网 | 完成 | wasm/wasm-gc/js 各 34 个测试、native 36 个（含 vellum 的 2 个），**138 次 target-test** 全过；CI 必过项为 Ubuntu/Windows；macOS 仅通过单独的 `macos-optional` workflow 手动运行 |
 
 数字和运行命令见 [docs/acceptance.md](docs/acceptance.md) 与 [docs/evidence/](docs/evidence/)。
 
@@ -188,6 +188,8 @@ controls:  rename_publish_control(synced | missing sync_dir)
 
 两个 adapter 都有 `to_adapter_report()`（共用 `mooncrash.adapter.v1`、`failure_signature`）和 `minimize_regolith_workload` / `minimize_vellum_workload` 入口；在 safe workload 上签名确认为 `None`、不缩小。尚未找到真实引擎的非人为失败，因此 adapter 专属 shrink 的“有失败时缩小”只做了 API/回归路径，没有反例演示；新负对照的 shrink 则有真失败演示（1、2 步）。
 
+`minimize_adapter_steps` 是共享的回调式 shrink 循环；已有回归用真实的 regolith 报告加一个“边界期望滞后一步”的合成错误，把 `boundary:unexpected` 从 8 步缩到 2 步（10 trials，`delete alpha` / `put delta=4`）。它证明共享 shrink 能在失败 AdapterReport 上工作，但仍不是某个引擎的真实 bug 反例。
+
 ## 申报承诺 → 结项
 
 | 原计划 | 结果 |
@@ -201,7 +203,8 @@ controls:  rename_publish_control(synced | missing sync_dir)
 
 ## 路线图
 
-- **v0.4.0（本版本）**：共享 `AdapterReport` 契约；两个真实 adapter 的适配器级 in-flight；regolith FailpointStorage torn-WAL；Batch/seed partial-write 证据；新控件的 JSON 与保形 shrink；正式 JSON Schema bundle；selftest 12 项；tests 33/33/33/35（134 次 target-test）。
+- **v0.4.1（本版本）**：修复 regolith stress 的 in_flight_failed 退出守卫；vellum temp 优先系统临时目录并支持回退/覆盖；新增 `adapter.v1` 结构 evidence 与 7/7 Schema 验证。其他 v0.4.0 特性保留。
+- **v0.4.0**：共享 `AdapterReport` 契约；两个真实 adapter 的适配器级 in-flight；regolith FailpointStorage torn-WAL；Batch/seed partial-write 证据；新控件的 JSON 与保形 shrink；正式 JSON Schema bundle；selftest 12 项；tests 33/33/33/35（134 次 target-test）。
 - **v0.3.0**：第二个真实引擎 vellum 0.5.1（native real files）；漏 `sync_dir`/错误覆盖负对照；每次 write 的 partial-write oracle。
 - **v0.2.1**：768 个真实 regolith confirmed-flush 边界的 seeded stress，并发布 Mooncakes 包。
 - **v0.2.0**：in-flight 语义、保形 shrink、真实 regolith adapter、adversarial controls、CI 与结项证据。

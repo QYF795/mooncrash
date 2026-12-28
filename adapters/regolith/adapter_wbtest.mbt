@@ -88,3 +88,48 @@ test "regolith failpoint: torn WAL write recovers to before or after" {
   assert_true(probe.passed)
   assert_eq(probe.actual, [("alpha", "1")])
 }
+
+///|
+test "adapter shrink: a real report with stale boundary expectation shrinks" {
+  let signature_of : (Array[@mooncrash.Step]) -> String? = fn(candidate) {
+    try {
+      let report = run_regolith_steps(candidate).to_adapter_report()
+      let points : Array[@mooncrash.CrashPoint] = []
+      for i = 0; i < report.points.length(); i = i + 1 {
+        let point = report.points[i]
+        if i == 0 {
+          points.push(point)
+        } else {
+          let stale_expected = report.points[i - 1].expected
+          let difference = first_difference(stale_expected, point.actual)
+          points.push({
+            step: point.step,
+            passed: difference is None,
+            detail: difference,
+            expected: stale_expected,
+            actual: point.actual,
+          })
+        }
+      }
+      let bad = @mooncrash.AdapterReport::{
+        engine: report.engine,
+        boundary_label: report.boundary_label,
+        total_steps: report.total_steps,
+        points,
+        in_flight: report.in_flight,
+      }
+      bad.failure_signature()
+    } catch {
+      _ => None
+    } noraise {
+      value => value
+    }
+  }
+  let result = @mooncrash.minimize_adapter_steps(
+    @mooncrash.showcase_workload(),
+    signature_of,
+  )
+  println(result.to_text())
+  assert_true(result.reduced)
+  assert_eq(result.signature, Some("boundary:unexpected"))
+}

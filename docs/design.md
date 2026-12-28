@@ -134,7 +134,7 @@ payload  = op_count:u32 | repeated(op_kind:u8, key_len:u32,
 
 1. 每个 step 打开真实 `Db`，`begin -> put/delete -> commit -> close`。commit 返回才成为已确认事务边界；`Flush` 是 no-op（vellum 的每个 commit 已 sync）。
 2. `snapshot()` 用 `@fs.read_binary` 复制当前真实 page file 和 `.wal` 字节（最多 2 个文件）。
-3. `from_image(image)` 把字节写入 **workspace-local scratch 目录**；`observe()` 在该目录调用真实 `@vellum.open`、`begin`、`scan_prefix(b"")` 读回全部键值，再 abort/close。每次重开用新的 Db 对象，scratch 目录复用但不保留上一次运行状态。
+3. `from_image(image)` 把字节写入 **scratch 目录**；优先使用系统 temp，若 native 进程不能写 temp 则回退到 `MOONCRASH_VELLUM_TMPDIR` 或 cwd 下的 `.mooncrash-vellum-*`。`observe()` 在该目录调用真实 `@vellum.open`、`begin`、`scan_prefix(b"")` 读回全部键值，再 abort/close。每次重开用新的 Db 对象，scratch 目录复用但不保留上一次运行状态。
 4. 测试对 8 步 showcase 检查 9 个边界（0 + step 1..8）+ 28 个适配器级 in-flight，结果 **37/37**，main 文件最大/最终 8192 bytes；`uncommitted_put_control` 只 `put` 不 `commit`，关闭重开后 `ghost` 消失、caught=true。
 
 边界：vellum 只 native；验证 confirmed transaction boundary 以及 `begin` 后、事务修改后、`commit` 后、`close` 后这些**适配器公开子调用之间**的 in-flight，不在私有 `commit_until` 的内部停顿点注入，也不把真实 OS 文件系统当成硬件掉电证明。

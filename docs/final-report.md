@@ -1,4 +1,4 @@
-# MoonCrash v0.4.0 结项报告
+# MoonCrash v0.4.1 结项报告
 
 > 结项候选版本，日期 2026-12-28。以下“已通过”均指仓库中可复跑的检查，不代表主办方已经完成正式验收。
 
@@ -14,7 +14,7 @@ MoonCrash 已经从一个参考 WAL 原型，发展为同时覆盖**步骤返回
 - 共享的 `AdapterReport` / `CrashPoint` / `InFlightPoint` / `failure_signature` 契约；两个真实 adapter 的适配器级 in-flight；
 - regolith 官方 `FailpointStorage` 的 TornWrite-WAL 真实引擎故障探针；
 - 保 `failure_signature` 的缩小器；
-- 33/33/33/35 个测试通过 wasm/wasm-gc/js/native（134 次 target-test）、12 个 selftest 断言、32-seed stress 和 required CI（Ubuntu/Windows，macOS 为手动观察项）；
+- 34/34/34/36 个测试通过 wasm/wasm-gc/js/native（138 次 target-test）、12 个 selftest 断言、32-seed stress 和 required CI（Ubuntu/Windows，macOS 为手动观察项）；
 - 正式 Draft 2020-12 JSON Schema bundle + `jsonschema` 对全部 evidence 的真实验证。
 
 **最重要的一条结果不是“全绿”，而是“该红的一定红”：** `SplitBatch` 让 4/4 个整步边界通过，却因 in-flight 检查在 3 个调用内点失败而被拒绝；`NoSync` 的 17 个检查失败 12 个；regolith 的无 `flush` 控制丢失 `ghost=1` 被抓。
@@ -32,7 +32,7 @@ MoonCrash 已经从一个参考 WAL 原型，发展为同时覆盖**步骤返回
 - **结果：** 24/24 checks = 8/8 confirmed-flush 边界 + 16/16 适配器级 in-flight；运行中文件峰值 L0=1、L1=1、L2=1，最终 L2=1；`unflushed_put_control.caught=true`。
 - **补充压测：** 32 个确定性 seed × 24 步 = 768 boundary + 1536 in-flight = **2304/2304**；文件峰值 L0=1、L1=2、L2=2。
 - **真实引擎故障探针：** regolith 官方 `FailpointStorage::arm_on(TornWrite, "WAL")` 在第二事务 WAL 写入处触发，`fired=true,error_seen=true`，恢复为 before 的 `alpha=1`，探针通过。
-- **分发：** `QYF795/mooncrash` 已发布到 Mooncakes，可通过 `moon add QYF795/mooncrash@0.4.0` 获取。
+- **分发：** `QYF795/mooncrash` 已发布到 Mooncakes，可通过 `moon add QYF795/mooncrash@0.4.1` 获取。
 
 ### 第 2 周：第二个独立真实引擎与更多负对照
 
@@ -78,7 +78,7 @@ MoonCrash 已经从一个参考 WAL 原型，发展为同时覆盖**步骤返回
 
 - JSON schema：`schema/mooncrash-reports.schema.json`（Draft 2020-12）覆盖 campaign、torn-tail、shrink、stress、selftest、demo、adapter、regolith v2、negative_control、controls、partial_write；`tools/validate_schemas.py` 用真 `jsonschema` 校验当前全部 evidence；
 - 报告使用 core `@json.parse` 的测试与独立 Python 解析验证；
-- 测试在 wasm / wasm-gc / js 各 **33** 个、native **35** 个全部通过（共 **134 次 target-test**）；
+- 测试在 wasm / wasm-gc / js 各 **34** 个、native **36** 个全部通过（共 **138 次 target-test**）；
 - GitHub Actions：`moon check --target all --deny-warn`、fmt diff、`moon test --target all`、release tests、selftest、stress、quickstart、controls、partial、regolith demo/stress、vellum native demo。push/PR 必过 Ubuntu/Windows；macOS 仅通过单独的 `macos-optional` workflow 手动运行（hosted runner 容量可能取消排队 15 分钟的 job，v0.2.0 曾三平台全通过）。
 - README、设计边界、adapter contract、验收记录、证据快照与 changelog 更新。
 

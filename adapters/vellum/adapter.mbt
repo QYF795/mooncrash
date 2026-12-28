@@ -30,12 +30,24 @@ pub(all) struct VellumAdapter {
 
 ///|
 async fn new_temp_path() -> (String, String) raise AdapterError {
+  let system_dir = try @fs.tmpdir(prefix="mooncrash-vellum") catch {
+    _ => ""
+  } noraise {
+    path => path
+  }
+  if system_dir != "" {
+    return (system_dir, "\{system_dir}/mooncrash.vellum")
+  }
   let cwd = match @env.current_dir() {
     Some(path) => path
     None => "."
   }
+  let base = match @env.get_env_var("MOONCRASH_VELLUM_TMPDIR") {
+    Some(path) => path
+    None => cwd
+  }
   let suffix = @env.now().to_string() + "-" + @random.int64().to_string()
-  let dir = "\{cwd}/_build/mooncrash-vellum-\{suffix}"
+  let dir = "\{base}/.mooncrash-vellum-\{suffix}"
   @fs.mkdir(dir) catch {
     error => raise AdapterError::Io(error.to_string())
   }
