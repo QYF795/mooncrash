@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.4.0 — 2026-12-28
+
+### Added
+
+- Shared engine-neutral `AdapterReport` (uses common `CrashPoint`, `InFlightPoint`, `failure_signature_of_checks`) with `to_adapter_report()` on both real adapters and JSON schema `mooncrash.adapter.v1`.
+- Adapter-level in-flight snapshots: regolith records after public `Db::write` and `Db::flush` (8-step workload 24/24 = 8 boundaries + 16 in-flight; seeded stress 768 boundaries + 1536 in-flight); vellum records after `begin`, transaction mutations, `commit`, and `close` (37/37 = 9 boundaries + 28 in-flight).
+- Regolith real-engine fault probe through upstream `FailpointStorage`: TornWrite on a WAL write, error observed, recovery equals before-state `alpha=1`; included in selftest (now 12 checks).
+- Partial-write oracle expanded to multi-operation Batch (2 writes, 107/107 cuts) and generated seed 7 (22 writes, 748/748 cuts), in addition to showcase 221/221.
+- Machine-readable negative-control (`mooncrash.negative_control.v1`, `mooncrash.controls.v1`) and partial-write (`mooncrash.partial_write.v1`) reports; `controls --json`, `partial --json`.
+- Signature-preserving shrink for the new negative controls: missing-sync_dir 8→1 in 9 trials; wrong-overwrite 8→2 in 10 trials; both preserve `boundary:missing`.
+- Formal JSON Schema Draft 2020-12 bundle (`schema/mooncrash-reports.schema.json`), generator-independent validator script (`tools/validate_schemas.py`), pinned `jsonschema` dev dependency, CI validation on Ubuntu/Windows and the manual macOS workflow.
+- `mooncrash.regolith.v2` adds in-flight counts/points; old v1 is superseded.
+
+### Changed
+
+- Test suite: wasm/wasm-gc/js 33 tests each, native 35; 134 target-test runs.
+- Vellum adapter's real-file scratch directory is workspace-local and reused with clearing because the MoonBit native process in this environment was denied writes to the system temp directory.
+- Docs and evidence updated for v0.4.0; Mooncakes package version 0.4.0.
+
+### Still explicit
+
+- In-flight is adapter-level public-subcall coverage, not enumeration of every engine-internal storage write. A single official regolith TornWrite WAL probe is included; vellum's internal commit pause remains private/non-public.
+- Shared report/schema contract does not imply a generic executable adapter trait; sync/async runners and adapter-specific shrink helpers remain.
+
 ## 0.3.0 — 2026-12-28
 
 ### Added

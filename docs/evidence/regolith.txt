@@ -1,5 +1,5 @@
 MoonCrash x regolith@0.5.2 - real engine adapter demo
-regolith@0.5.2: 8/8 confirmed flush boundaries passed, 0 failed
+regolith@0.5.2: 24/24 checks passed (8/8 confirmed flush boundaries + 16/16 in-flight), 0 failed
   file peaks during run: L0=1, L1=1, L2=1; final L0=0, L1=0, L2=1
 unflushed-put control: caught=true; expected ghost=1, recovered empty=true
 REGOLITH ADAPTER: PASS

@@ -1,11 +1,16 @@
 {
-  "schema": "mooncrash.regolith.v1",
+  "schema": "mooncrash.regolith.v2",
   "engine": "regolith@0.5.2",
   "storage": "Storage::Memory",
   "durability_contract": "confirmed flush (process-crash level)",
   "total_points": 8,
   "passed_points": 8,
   "failed_points": 0,
+  "in_flight_total": 16,
+  "in_flight_passed": 16,
+  "in_flight_failed": 0,
+  "total_checks": 24,
+  "passed_checks": 24,
   "failure_free": true,
   "max_l0_files": 1,
   "max_l1_files": 1,
@@ -252,6 +257,773 @@
       "passed": true,
       "detail": null,
       "expected": [
+        {
+          "key": "alpha",
+          "value": "111"
+        },
+        {
+          "key": "beta",
+          "value": "22"
+        },
+        {
+          "key": "epsilon",
+          "value": "5"
+        },
+        {
+          "key": "eta",
+          "value": "7"
+        },
+        {
+          "key": "theta",
+          "value": "8"
+        },
+        {
+          "key": "zeta",
+          "value": "6"
+        }
+      ],
+      "actual": [
+        {
+          "key": "alpha",
+          "value": "111"
+        },
+        {
+          "key": "beta",
+          "value": "22"
+        },
+        {
+          "key": "epsilon",
+          "value": "5"
+        },
+        {
+          "key": "eta",
+          "value": "7"
+        },
+        {
+          "key": "theta",
+          "value": "8"
+        },
+        {
+          "key": "zeta",
+          "value": "6"
+        }
+      ]
+    }
+  ],
+  "in_flight_points": [
+    {
+      "step": 1,
+      "operation": 1,
+      "passed": true,
+      "detail": null,
+      "expected_before": [],
+      "expected_after": [
+        {
+          "key": "alpha",
+          "value": "1"
+        }
+      ],
+      "actual": []
+    },
+    {
+      "step": 1,
+      "operation": 2,
+      "passed": true,
+      "detail": null,
+      "expected_before": [],
+      "expected_after": [
+        {
+          "key": "alpha",
+          "value": "1"
+        }
+      ],
+      "actual": [
+        {
+          "key": "alpha",
+          "value": "1"
+        }
+      ]
+    },
+    {
+      "step": 2,
+      "operation": 1,
+      "passed": true,
+      "detail": null,
+      "expected_before": [
+        {
+          "key": "alpha",
+          "value": "1"
+        }
+      ],
+      "expected_after": [
+        {
+          "key": "alpha",
+          "value": "1"
+        },
+        {
+          "key": "beta",
+          "value": "2"
+        }
+      ],
+      "actual": [
+        {
+          "key": "alpha",
+          "value": "1"
+        }
+      ]
+    },
+    {
+      "step": 2,
+      "operation": 2,
+      "passed": true,
+      "detail": null,
+      "expected_before": [
+        {
+          "key": "alpha",
+          "value": "1"
+        }
+      ],
+      "expected_after": [
+        {
+          "key": "alpha",
+          "value": "1"
+        },
+        {
+          "key": "beta",
+          "value": "2"
+        }
+      ],
+      "actual": [
+        {
+          "key": "alpha",
+          "value": "1"
+        },
+        {
+          "key": "beta",
+          "value": "2"
+        }
+      ]
+    },
+    {
+      "step": 3,
+      "operation": 1,
+      "passed": true,
+      "detail": null,
+      "expected_before": [
+        {
+          "key": "alpha",
+          "value": "1"
+        },
+        {
+          "key": "beta",
+          "value": "2"
+        }
+      ],
+      "expected_after": [
+        {
+          "key": "alpha",
+          "value": "11"
+        },
+        {
+          "key": "gamma",
+          "value": "3"
+        }
+      ],
+      "actual": [
+        {
+          "key": "alpha",
+          "value": "1"
+        },
+        {
+          "key": "beta",
+          "value": "2"
+        }
+      ]
+    },
+    {
+      "step": 3,
+      "operation": 2,
+      "passed": true,
+      "detail": null,
+      "expected_before": [
+        {
+          "key": "alpha",
+          "value": "1"
+        },
+        {
+          "key": "beta",
+          "value": "2"
+        }
+      ],
+      "expected_after": [
+        {
+          "key": "alpha",
+          "value": "11"
+        },
+        {
+          "key": "gamma",
+          "value": "3"
+        }
+      ],
+      "actual": [
+        {
+          "key": "alpha",
+          "value": "11"
+        },
+        {
+          "key": "gamma",
+          "value": "3"
+        }
+      ]
+    },
+    {
+      "step": 4,
+      "operation": 1,
+      "passed": true,
+      "detail": null,
+      "expected_before": [
+        {
+          "key": "alpha",
+          "value": "11"
+        },
+        {
+          "key": "gamma",
+          "value": "3"
+        }
+      ],
+      "expected_after": [
+        {
+          "key": "alpha",
+          "value": "11"
+        },
+        {
+          "key": "delta",
+          "value": "4"
+        },
+        {
+          "key": "epsilon",
+          "value": "5"
+        },
+        {
+          "key": "gamma",
+          "value": "33"
+        }
+      ],
+      "actual": [
+        {
+          "key": "alpha",
+          "value": "11"
+        },
+        {
+          "key": "gamma",
+          "value": "3"
+        }
+      ]
+    },
+    {
+      "step": 4,
+      "operation": 2,
+      "passed": true,
+      "detail": null,
+      "expected_before": [
+        {
+          "key": "alpha",
+          "value": "11"
+        },
+        {
+          "key": "gamma",
+          "value": "3"
+        }
+      ],
+      "expected_after": [
+        {
+          "key": "alpha",
+          "value": "11"
+        },
+        {
+          "key": "delta",
+          "value": "4"
+        },
+        {
+          "key": "epsilon",
+          "value": "5"
+        },
+        {
+          "key": "gamma",
+          "value": "33"
+        }
+      ],
+      "actual": [
+        {
+          "key": "alpha",
+          "value": "11"
+        },
+        {
+          "key": "delta",
+          "value": "4"
+        },
+        {
+          "key": "epsilon",
+          "value": "5"
+        },
+        {
+          "key": "gamma",
+          "value": "33"
+        }
+      ]
+    },
+    {
+      "step": 5,
+      "operation": 1,
+      "passed": true,
+      "detail": null,
+      "expected_before": [
+        {
+          "key": "alpha",
+          "value": "11"
+        },
+        {
+          "key": "delta",
+          "value": "4"
+        },
+        {
+          "key": "epsilon",
+          "value": "5"
+        },
+        {
+          "key": "gamma",
+          "value": "33"
+        }
+      ],
+      "expected_after": [
+        {
+          "key": "delta",
+          "value": "4"
+        },
+        {
+          "key": "epsilon",
+          "value": "5"
+        },
+        {
+          "key": "gamma",
+          "value": "33"
+        }
+      ],
+      "actual": [
+        {
+          "key": "alpha",
+          "value": "11"
+        },
+        {
+          "key": "delta",
+          "value": "4"
+        },
+        {
+          "key": "epsilon",
+          "value": "5"
+        },
+        {
+          "key": "gamma",
+          "value": "33"
+        }
+      ]
+    },
+    {
+      "step": 5,
+      "operation": 2,
+      "passed": true,
+      "detail": null,
+      "expected_before": [
+        {
+          "key": "alpha",
+          "value": "11"
+        },
+        {
+          "key": "delta",
+          "value": "4"
+        },
+        {
+          "key": "epsilon",
+          "value": "5"
+        },
+        {
+          "key": "gamma",
+          "value": "33"
+        }
+      ],
+      "expected_after": [
+        {
+          "key": "delta",
+          "value": "4"
+        },
+        {
+          "key": "epsilon",
+          "value": "5"
+        },
+        {
+          "key": "gamma",
+          "value": "33"
+        }
+      ],
+      "actual": [
+        {
+          "key": "delta",
+          "value": "4"
+        },
+        {
+          "key": "epsilon",
+          "value": "5"
+        },
+        {
+          "key": "gamma",
+          "value": "33"
+        }
+      ]
+    },
+    {
+      "step": 6,
+      "operation": 1,
+      "passed": true,
+      "detail": null,
+      "expected_before": [
+        {
+          "key": "delta",
+          "value": "4"
+        },
+        {
+          "key": "epsilon",
+          "value": "5"
+        },
+        {
+          "key": "gamma",
+          "value": "33"
+        }
+      ],
+      "expected_after": [
+        {
+          "key": "beta",
+          "value": "22"
+        },
+        {
+          "key": "epsilon",
+          "value": "5"
+        },
+        {
+          "key": "gamma",
+          "value": "33"
+        },
+        {
+          "key": "zeta",
+          "value": "6"
+        }
+      ],
+      "actual": [
+        {
+          "key": "delta",
+          "value": "4"
+        },
+        {
+          "key": "epsilon",
+          "value": "5"
+        },
+        {
+          "key": "gamma",
+          "value": "33"
+        }
+      ]
+    },
+    {
+      "step": 6,
+      "operation": 2,
+      "passed": true,
+      "detail": null,
+      "expected_before": [
+        {
+          "key": "delta",
+          "value": "4"
+        },
+        {
+          "key": "epsilon",
+          "value": "5"
+        },
+        {
+          "key": "gamma",
+          "value": "33"
+        }
+      ],
+      "expected_after": [
+        {
+          "key": "beta",
+          "value": "22"
+        },
+        {
+          "key": "epsilon",
+          "value": "5"
+        },
+        {
+          "key": "gamma",
+          "value": "33"
+        },
+        {
+          "key": "zeta",
+          "value": "6"
+        }
+      ],
+      "actual": [
+        {
+          "key": "beta",
+          "value": "22"
+        },
+        {
+          "key": "epsilon",
+          "value": "5"
+        },
+        {
+          "key": "gamma",
+          "value": "33"
+        },
+        {
+          "key": "zeta",
+          "value": "6"
+        }
+      ]
+    },
+    {
+      "step": 7,
+      "operation": 1,
+      "passed": true,
+      "detail": null,
+      "expected_before": [
+        {
+          "key": "beta",
+          "value": "22"
+        },
+        {
+          "key": "epsilon",
+          "value": "5"
+        },
+        {
+          "key": "gamma",
+          "value": "33"
+        },
+        {
+          "key": "zeta",
+          "value": "6"
+        }
+      ],
+      "expected_after": [
+        {
+          "key": "alpha",
+          "value": "111"
+        },
+        {
+          "key": "beta",
+          "value": "22"
+        },
+        {
+          "key": "epsilon",
+          "value": "5"
+        },
+        {
+          "key": "gamma",
+          "value": "33"
+        },
+        {
+          "key": "zeta",
+          "value": "6"
+        }
+      ],
+      "actual": [
+        {
+          "key": "beta",
+          "value": "22"
+        },
+        {
+          "key": "epsilon",
+          "value": "5"
+        },
+        {
+          "key": "gamma",
+          "value": "33"
+        },
+        {
+          "key": "zeta",
+          "value": "6"
+        }
+      ]
+    },
+    {
+      "step": 7,
+      "operation": 2,
+      "passed": true,
+      "detail": null,
+      "expected_before": [
+        {
+          "key": "beta",
+          "value": "22"
+        },
+        {
+          "key": "epsilon",
+          "value": "5"
+        },
+        {
+          "key": "gamma",
+          "value": "33"
+        },
+        {
+          "key": "zeta",
+          "value": "6"
+        }
+      ],
+      "expected_after": [
+        {
+          "key": "alpha",
+          "value": "111"
+        },
+        {
+          "key": "beta",
+          "value": "22"
+        },
+        {
+          "key": "epsilon",
+          "value": "5"
+        },
+        {
+          "key": "gamma",
+          "value": "33"
+        },
+        {
+          "key": "zeta",
+          "value": "6"
+        }
+      ],
+      "actual": [
+        {
+          "key": "alpha",
+          "value": "111"
+        },
+        {
+          "key": "beta",
+          "value": "22"
+        },
+        {
+          "key": "epsilon",
+          "value": "5"
+        },
+        {
+          "key": "gamma",
+          "value": "33"
+        },
+        {
+          "key": "zeta",
+          "value": "6"
+        }
+      ]
+    },
+    {
+      "step": 8,
+      "operation": 1,
+      "passed": true,
+      "detail": null,
+      "expected_before": [
+        {
+          "key": "alpha",
+          "value": "111"
+        },
+        {
+          "key": "beta",
+          "value": "22"
+        },
+        {
+          "key": "epsilon",
+          "value": "5"
+        },
+        {
+          "key": "gamma",
+          "value": "33"
+        },
+        {
+          "key": "zeta",
+          "value": "6"
+        }
+      ],
+      "expected_after": [
+        {
+          "key": "alpha",
+          "value": "111"
+        },
+        {
+          "key": "beta",
+          "value": "22"
+        },
+        {
+          "key": "epsilon",
+          "value": "5"
+        },
+        {
+          "key": "eta",
+          "value": "7"
+        },
+        {
+          "key": "theta",
+          "value": "8"
+        },
+        {
+          "key": "zeta",
+          "value": "6"
+        }
+      ],
+      "actual": [
+        {
+          "key": "alpha",
+          "value": "111"
+        },
+        {
+          "key": "beta",
+          "value": "22"
+        },
+        {
+          "key": "epsilon",
+          "value": "5"
+        },
+        {
+          "key": "gamma",
+          "value": "33"
+        },
+        {
+          "key": "zeta",
+          "value": "6"
+        }
+      ]
+    },
+    {
+      "step": 8,
+      "operation": 2,
+      "passed": true,
+      "detail": null,
+      "expected_before": [
+        {
+          "key": "alpha",
+          "value": "111"
+        },
+        {
+          "key": "beta",
+          "value": "22"
+        },
+        {
+          "key": "epsilon",
+          "value": "5"
+        },
+        {
+          "key": "gamma",
+          "value": "33"
+        },
+        {
+          "key": "zeta",
+          "value": "6"
+        }
+      ],
+      "expected_after": [
         {
           "key": "alpha",
           "value": "111"

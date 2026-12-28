@@ -1,0 +1,49 @@
+{
+  "schema": "mooncrash.controls.v1",
+  "ok": true,
+  "safe": {
+  "schema": "mooncrash.negative_control.v1",
+  "name": "rename_publish_synced",
+  "boundary_total": 9,
+  "boundary_passed": 9,
+  "boundary_failed": 0,
+  "in_flight_total": 15,
+  "in_flight_passed": 15,
+  "in_flight_failed": 0,
+  "total_checks": 24,
+  "passed_checks": 24,
+  "detected": false,
+  "failure_signature": null,
+  "first_failure": null
+},
+  "missing_sync_dir": {
+  "schema": "mooncrash.negative_control.v1",
+  "name": "rename_publish_missing_sync_dir",
+  "boundary_total": 9,
+  "boundary_passed": 1,
+  "boundary_failed": 8,
+  "in_flight_total": 8,
+  "in_flight_passed": 1,
+  "in_flight_failed": 7,
+  "total_checks": 17,
+  "passed_checks": 2,
+  "detected": true,
+  "failure_signature": "boundary:missing",
+  "first_failure": "missing alpha=1"
+},
+  "wrong_overwrite": {
+  "schema": "mooncrash.negative_control.v1",
+  "name": "wrong_overwrite_truncate_to_latest",
+  "boundary_total": 9,
+  "boundary_passed": 2,
+  "boundary_failed": 7,
+  "in_flight_total": 15,
+  "in_flight_passed": 5,
+  "in_flight_failed": 10,
+  "total_checks": 24,
+  "passed_checks": 7,
+  "detected": true,
+  "failure_signature": "boundary:missing",
+  "first_failure": "missing alpha=1"
+}
+}

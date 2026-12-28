@@ -1,11 +1,11 @@
 # Storage adapter contract
 
-**Status (v0.3.0): two real adapters implement this contract.**
+**Status (v0.4.0): two real adapters implement this contract, now with a shared `AdapterReport` / `CrashPoint` / `InFlightPoint` / `failure_signature` contract and formal JSON Schema.**
 
-- `QYF795/regolith@0.5.2` over `Storage::Memory`, at confirmed-flush boundaries. 8-step workload 8/8; generated 32 × 24 = 768/768 boundaries; compaction peaks L0=1 / L1=2 / L2=2. Implementation: [`adapters/regolith/`](../adapters/regolith/).
-- `Nanaloveyuki/vellum@0.5.1`, native-only, with real disk page file and sibling `.wal`, at confirmed transaction boundaries. 8-step workload 9/9; fresh-directory reopen; main file 8192 bytes; uncommitted-put control is caught. Implementation: [`adapters/vellum/`](../adapters/vellum/).
+- `QYF795/regolith@0.5.2` over `Storage::Memory`. 8-step workload **24/24** (8 confirmed-flush boundaries + 16 adapter-level in-flight); generated 32 × 24 = **768 boundaries + 1536 in-flight**; compaction peaks L0=1 / L1=2 / L2=2; official `FailpointStorage` TornWrite-WAL probe recovers to before. Implementation: [`adapters/regolith/`](../adapters/regolith/).
+- `Nanaloveyuki/vellum@0.5.1`, native-only, with real disk page file and sibling `.wal`. 8-step workload **37/37** (9 confirmed transaction boundaries + 28 adapter-level in-flight); fresh-directory reopen; main file 8192 bytes; uncommitted-put control is caught. Implementation: [`adapters/vellum/`](../adapters/vellum/).
 
-This document remains the contract for further adapters. Per-engine in-flight capture and real power-loss claims are still outside the current adapters.
+This document remains the contract for further adapters. Adapter-level in-flight at public subcalls is now implemented on both; exhaustive enumeration of every engine-internal storage write and real power-loss claims are still outside the current adapters.
 
 ## Why an adapter at all
 
@@ -40,21 +40,21 @@ Boundary rule: boundary 0 is before any op; boundary k means the first k operati
 - Tuning options lower compaction thresholds so both L0→L1 and L1→L2 paths execute; this test-only configuration is disclosed in the adapter source and report (`max_l0_files`, `max_l1_files`, `max_l2_files`).
 - The engine is a pinned Mooncakes dependency, not modified or forked.
 
-Output: 8/8 confirmed-flush boundaries pass; peak files L0=1 / L1=1 / L2=1; final L2=1; `unflushed_put_control` is caught. See [acceptance.md](acceptance.md#6-真实引擎-adapterregolith-052).
+Output: **24/24 checks** (8 confirmed-flush + 16 adapter-level in-flight); peak files L0=1 / L1=1 / L2=1; final L2=1; `unflushed_put_control` is caught. `commit_recording` records snapshots after the public `Db::write` and `Db::flush` subcalls; a `FailpointStorage` TornWrite-WAL probe goes one level deeper and recovers to before. See [acceptance.md](acceptance.md#6-真实引擎-adapter-1regolith-052).
 
 ### What this mechanism does not cover
 
 - It models regolith's published **process-crash** contract (flush returned). It does not claim OS-level fsync or hardware power-loss safety; regolith's own docs assign those levels best-effort/no guarantee.
-- It snapshots at confirmed flush boundaries, not inside the engine's `flush` storage calls. In-flight atomicity is implemented and tested on the reference WAL's `CrashFs` path; it is not claimed for regolith internals.
+- It snapshots at confirmed boundaries plus adapter-level subcalls; it does not enumerate every storage write inside the engine's `write`/`flush` calls. The one internal fault probe is the upstream `FailpointStorage::TornWrite` WAL scenario.
 - Concurrency, background threads and real kernel/libc writeback are outside this adapter.
 
 ## Implemented mechanism: vellum on real native files
 
-- `VellumAdapter::new()` creates a temporary directory; each `apply_step` opens a real `@vellum.Db`, runs `begin -> put/delete -> commit -> close`.
-- `snapshot()` copies the actual page file and `.wal` bytes; `from_image(image)` writes them to a fresh directory; `observe()` calls real `@vellum.open`, `begin`, `scan_prefix(b"")` and returns the sorted state.
-- `run_vellum_campaign(vellum_workload())` checks 8 steps plus the initial boundary = 9/9; main file peak/final = 8192 bytes, at most 2 real files.
+- `VellumAdapter::new()` creates a workspace-local unique directory (this environment's MoonBit native process cannot use the system temp directory); each `apply_step` opens a real `@vellum.Db`, runs `begin -> put/delete -> commit -> close`.
+- `snapshot()` copies the actual page file and `.wal` bytes; `from_image(image)` writes them to a fresh directory; `observe()` calls real `@vellum.open`, `begin`, `scan_prefix(b"")` and returns the sorted state. The campaign reuses one cleared scratch directory to avoid exhausting Windows temp directories.
+- `run_vellum_campaign(vellum_workload())` checks 8 steps plus boundary 0 = **9 boundaries + 28 in-flight = 37/37**; main file peak/final = 8192 bytes, at most 2 real files.
 - `uncommitted_put_control()` puts but closes without commit; the re-opened state lacks `ghost=1`, so the negative control is caught.
-- The package is `supported_targets = "native"`; this is intentional, because vellum's disk API is native-only. `moon test --target all` therefore has 28 tests on wasm/wasm-gc/js and 30 on native.
+- The package is `supported_targets = "native"`; this is intentional, because vellum's disk API is native-only. `moon test --target all` therefore has 33 tests on wasm/wasm-gc/js and 35 on native.
 - Vellum's own docs note data pages have no CRC and the engine does not claim hardware power loss; this adapter does not upgrade those claims. It verifies the engine's commit/reopen behavior and fresh-directory recovery.
 
 ## Acceptance checklist
@@ -62,15 +62,15 @@ Output: 8/8 confirmed-flush boundaries pass; peak files L0=1 / L1=1 / L2=1; fina
 For the first adapter (regolith 0.5.2):
 
 - [x] Clean-clone command builds the adapter and runs one documented workload: `moon run examples/regolith_demo --target wasm-gc`.
-- [x] Safe baseline has zero failed boundaries with full count: 8/8 confirmed-flush boundaries, 4 backends.
+- [x] Safe baseline has zero failed boundaries with full count: 24/24 regolith checks (8 boundary + 16 in-flight) and 37/37 vellum checks (9 boundary + 28 in-flight).
 - [x] At least one deliberate negative control is rejected: `unflushed_put_control` reports expected `ghost=1`, recovered empty, `caught=true`.
 - [x] Production durability configuration named explicitly: regolith docs/durability.md, process-crash level; Storage::Memory; test-only compaction thresholds disclosed.
 - [x] No allowlist skips a boundary; observed states are full live-state sorted arrays.
 - [x] Engine version pinned: `QYF795/regolith@0.5.2`; adapter never edits engine sync logic.
 - [x] Known gaps documented (above).
-- [x] Report contains expected/actual and first difference; JSON schema `mooncrash.regolith.v1`.
+- [x] Report contains expected/actual and first difference; JSON schema `mooncrash.regolith.v2` and shared `mooncrash.adapter.v1`.
 
-Both current real adapters are confirmed-boundary adapters. Per-engine in-flight capture remains future work. An all-green baseline alone is not enough; the negative controls plus fresh-reopen path are the evidence that the result is not self-confirming.
+Both current real adapters report shared `AdapterReport` values. In-flight capture currently means public-subcall-level snapshots; exhaustive per-storage-write coverage remains future work. An all-green baseline alone is not enough; the negative controls plus fresh-reopen path are the evidence that the result is not self-confirming.
 
 ## Not permitted
 
@@ -88,4 +88,4 @@ Both current real adapters are confirmed-boundary adapters. Per-engine in-flight
 4. Publish an honest report: pass/fail counts, configuration, limitations, issue links.
 5. Add another engine only after the contract and evidence are reviewable.
 
-Tracked by GitHub issue #1. In-flight crash semantics are separately implemented and documented via issue #2 for the reference `CrashFs` path; adapters that can expose their internal mutating calls may reuse that rule in future.
+Tracked by GitHub issue #1. In-flight crash semantics are implemented for the reference `CrashFs` path and now at adapter-level public subcalls; a generic executable adapter trait and per-internal-write enumeration remain future work.

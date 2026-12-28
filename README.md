@@ -4,9 +4,11 @@
 
 ![CI](https://github.com/QYF795/mooncrash/actions/workflows/stable_check.yml/badge.svg)
 
-> 状态：**0.3.0 · 结项候选版本**。核心验证逻辑零第三方依赖；两个可选 adapter 使用固定版本 `QYF795/regolith@0.5.2` 与 `Nanaloveyuki/vellum@0.5.1`（后者仅 native、使用真实文件）。它验证的是模型化/进程级持久性，不是硬件掉电证明。
+> 状态：**0.4.0 · 结项候选版本**。核心验证逻辑零第三方依赖；两个可选 adapter 使用固定版本 `QYF795/regolith@0.5.2` 与 `Nanaloveyuki/vellum@0.5.1`（后者仅 native、使用真实文件）。它验证的是模型化/进程级持久性，不是硬件掉电证明。
 >
-> Mooncakes：`moon add QYF795/mooncrash@0.3.0`。
+> Mooncakes：`moon add QYF795/mooncrash@0.4.0`。
+>
+> 依赖口径：**核心验证逻辑**仍只依赖 MoonBit core；但整个模块声明了两个可选 adapter 的固定依赖（regolith、vellum 及其小量传递依赖）。原申报书的“零第三方依赖”应理解为只指核心库，不能理解为整个模块不安装任何第三方包。
 
 ## 60 秒复核
 
@@ -23,9 +25,11 @@ moon run examples/regolith_stress --target wasm-gc
 moon run cmd/main --target wasm-gc -- controls
 moon run cmd/main --target wasm-gc -- partial
 moon run examples/vellum_demo --target native
+python -m pip install -r tools/requirements.txt
+python tools/validate_schemas.py
 ```
 
-`selftest` 的 11 个硬断言：
+`selftest` 的 12 个硬断言：
 
 ```text
 MoonCrash selftest
@@ -40,6 +44,7 @@ PASS rename publish with sync_dir passes every boundary and in-flight check
 PASS missing-sync_dir negative control is rejected
 PASS wrong-overwrite negative control is rejected
 PASS partial-write oracle accepts every record cut on every write
+PASS regolith FailpointStorage TornWrite recovers to before state
 SELFTEST: PASS
 ```
 
@@ -57,7 +62,7 @@ STRESS: PASS
 
 ```text
 MoonCrash x regolith@0.5.2 - real engine adapter demo
-regolith@0.5.2: 8/8 confirmed flush boundaries passed, 0 failed
+regolith@0.5.2: 24/24 checks passed (8/8 confirmed flush boundaries + 16/16 in-flight), 0 failed
   file peaks during run: L0=1, L1=1, L2=1; final L0=0, L1=0, L2=1
 unflushed-put control: caught=true; expected ghost=1, recovered empty=true
 REGOLITH ADAPTER: PASS
@@ -67,7 +72,7 @@ REGOLITH ADAPTER: PASS
 
 ```text
 MoonCrash x vellum@0.5.1 (native, real files) - second real engine demo
-vellum@0.5.1 (native): 9/9 confirmed transaction boundaries passed, 0 failed
+vellum@0.5.1 (native): 37/37 checks passed (9/9 confirmed transaction boundaries + 28/28 in-flight), 0 failed
   real disk files: max 2 files, main peak=8192 bytes, final main=8192 bytes
 uncommitted-put control: caught=true; expected ghost=1, recovered empty=true
 VELLUM ADAPTER: PASS
@@ -88,7 +93,7 @@ MoonCrash 因此不做另一个通用 WAL/KV，而是做 **oracle 与故障边�
 
 **和相邻工作的边界：** 不是输入 fuzzer、不是分布式节点模拟器、不是形式化证明器。当前也不模拟硬件控制器、真实内核掉电或并发线程。详见 [docs/design.md](docs/design.md)。
 
-## v0.3.0 已交付
+## v0.4.0 已交付
 
 | 能力 | 状态 | 可复核证据 |
 |---|---|---|
@@ -99,13 +104,15 @@ MoonCrash 因此不做另一个通用 WAL/KV，而是做 **oracle 与故障边�
 | Torn-tail scan | 完成 | 完整 WAL 的 215 个字节前缀全部恢复到合法前缀状态 |
 | 保形 shrinker | 完成 | `boundary:missing` 8→1 step / 9 trials；`in_flight:discontinuity` 3→1 step / 4 trials |
 | Seeded stress | 完成 | 32 seeds × 24 步：32/32 safe，800 boundary + 1465 in-flight 检查；NoSync 32/32 被检出；SplitBatch 26/32 被检出 |
-| 真实引擎 adapter | 完成（首个） | regolith 0.5.2 on `Storage::Memory`：8/8 confirmed-flush 边界；触发 L0/L1/L2；无 flush 负对照被抓 |
-| 真实引擎 seeded stress | 完成 | regolith 生成式 32 seeds × 24 步：768/768 confirmed-flush 边界通过；文件峰值 L0=1、L1=2、L2=2 |
-| 第二真实引擎 adapter | 完成 | vellum 0.5.1 on native real files：9/9 confirmed transaction boundaries；真实 `db` + `.wal` 文件；9 步 showcase 后 main 峰值 8192 bytes；未 commit 的 put 控制被抓 |
+| 真实引擎 adapter | 完成（首个） | regolith 0.5.2 on `Storage::Memory`：**24/24**（8 confirmed-flush + 16 适配器级 in-flight）；触发 L0/L1/L2；无 flush 负对照被抓 |
+| 真实引擎 seeded stress | 完成 | regolith 生成式 32 seeds × 24 步：**768/768 confirmed-flush + 1536/1536 in-flight** 检查通过；文件峰值 L0=1、L1=2、L2=2 |
+| 第二真实引擎 adapter | 完成 | vellum 0.5.1 on native real files：**37/37**（9 confirmed transaction boundaries + 28 适配器级 in-flight）；真实 `db` + `.wal` 文件；main 峰值 8192 bytes；未 commit 的 put 控制被抓 |
+| 真实引擎内部故障探针 | 完成（有限） | regolith 官方 `FailpointStorage::TornWrite` 在 WAL 写时触发、`error_seen=true`，恢复为 before `alpha=1`；已进 selftest。不是逐次 storage write 全枚举 |
 | 目录同步/错误覆盖负对照 | 完成 | 正确 rename-publish 24/24 通过；漏 `sync_dir` 2/17（被拒）；错误覆盖 7/24（被拒）；均进 selftest |
-| 通用部分写 oracle | 完成 | 每次 write 的每个记录字节前缀：7 个 write calls、221/221 cuts 合法；不再只依赖最终一份 WAL 的 torn-tail |
-| 机器可读报告 | 完成 | campaign v2、shrink v2、stress v3、selftest v2、demo v2、regolith v1，均用 core `@json.parse` 或独立 JSON parser 验证 |
-| 回归网 | 完成 | wasm/wasm-gc/js 各 28 个测试、native 30 个（含 vellum 的 2 个），**114 次 target-test** 全过；CI 必过项为 Ubuntu/Windows；macOS 仅通过单独的 `macos-optional` workflow 手动运行 |
+| 通用部分写 oracle | 完成 | 逐次 write 的每个 record 字节前缀：showcase **221/221**（7 writes）、多操作 Batch **107/107**（2 writes）、seed 7 生成 workload **748/748**（22 writes）全部合法 |
+| 共享 adapter 报告契约 | 完成 | 两个 adapter 用共同 `AdapterReport`、`CrashPoint`/`InFlightPoint` 与 `failure_signature`；`mooncrash.adapter.v1` JSON；不再各自只是独立报告方言 |
+| 机器可读报告 | 完成 | 正式 JSON Schema Draft 2020-12 bundle 覆盖 campaign/torn/shrink/stress/selftest/demo/adapter/regolith/negative_control/controls/partial_write；全部 evidence 由 `jsonschema` 验证 |
+| 回归网 | 完成 | wasm/wasm-gc/js 各 33 个测试、native 35 个（含 vellum 的 2 个），**134 次 target-test** 全过；CI 必过项为 Ubuntu/Windows；macOS 仅通过单独的 `macos-optional` workflow 手动运行 |
 
 数字和运行命令见 [docs/acceptance.md](docs/acceptance.md) 与 [docs/evidence/](docs/evidence/)。
 
@@ -136,6 +143,9 @@ optional:  RegolithAdapter
 optional:  VellumAdapter (native only)
            vellum Txn::commit (real disk db + .wal) -> copy files -> fresh Db reopen
 
+adapter contract: shared AdapterReport { CrashPoint[], InFlightPoint[] }
+                  failure_signature + mooncrash.adapter.v1 JSON
+
 controls:  rename_publish_control(synced | missing sync_dir)
            wrong_overwrite_control
            partial_write_report (every prefix of every write record)
@@ -149,9 +159,11 @@ controls:  rename_publish_control(synced | missing sync_dir)
 | [`wal.mbt`](wal.mbt) | `MCR1` 编解码、CRC32、前缀扫描、参考 `WalStore` 与三种策略 |
 | [`campaign.mbt`](campaign.mbt) | 边界与调用内 oracle、torn-tail、保形 shrinker、失败签名 |
 | [`negative_controls.mbt`](negative_controls.mbt) | 漏 `sync_dir`、错误覆盖、逐次 write 的部分写 oracle |
+| [`adapter_contract.mbt`](adapter_contract.mbt) | 共用 adapter 报告、检查计数、失败签名、adapter JSON schema |
 | [`report.mbt`](report.mbt) | 文本与 JSON 报告 |
-| [`adapters/regolith/`](adapters/regolith/) | 真实 regolith 0.5.2 adapter、confirmed-flush 8 步 workload 与无 flush 负对照 |
-| [`adapters/vellum/`](adapters/vellum/) | 真实 vellum 0.5.1 native 文件 adapter、真实磁盘 reopen 与未 commit 负对照 |
+| [`adapters/regolith/`](adapters/regolith/) | 真实 regolith 0.5.2 adapter、适配器级 in-flight、`FailpointStorage` torn-WAL 探针与无 flush 负对照 |
+| [`adapters/vellum/`](adapters/vellum/) | 真实 vellum 0.5.1 native 文件 adapter、适配器级 in-flight、真实磁盘 reopen 与未 commit 负对照 |
+| [`schema/`](schema/) | 正式 JSON Schema bundle 与使用说明；[`tools/validate_schemas.py`](tools/validate_schemas.py) 做真实校验 |
 | [`examples/quickstart/`](examples/quickstart/) | 最小可运行示例（含 Batch） |
 | [`examples/regolith_demo/`](examples/regolith_demo/) | 真实引擎演示：`REGOLITH ADAPTER: PASS` |
 | [`examples/regolith_stress/`](examples/regolith_stress/) | 32 seeds × 24 步的真实 regolith confirmed-flush 生成式压力验证 |
@@ -168,27 +180,32 @@ controls:  rename_publish_control(synced | missing sync_dir)
 
 真实 regolith adapter 只把 **`flush` 返回**当作已确认边界（符合其 `docs/durability.md` 的 process-crash 合约）；`put` 返回但未 `flush` 的“ghost”控制会丢失，adapter 会把这种误用抓出来。更完整的定义、局限和取舍见 [docs/design.md](docs/design.md)。
 
-新增负对照：`rename_publish_control` 的正确版在 rename 后调用 `sync_dir` 并通过 24/24；漏掉它的版本只有 2/17 通过、被 oracle 判失败。`wrong_overwrite_control` 从 offset 0 重用旧 WAL 槽并留下旧尾，仅 7/24 通过。`partial_write_report` 对每次 write 的每个记录前缀检查 before/after 状态，221/221 合法。所有新控件都已进入 `selftest`。
+新增负对照：`rename_publish_control` 的正确版在 rename 后调用 `sync_dir` 并通过 24/24；漏掉它的版本只有 2/17 通过、被 oracle 判失败。`wrong_overwrite_control` 从 offset 0 重用旧 WAL 槽并留下旧尾，仅 7/24 通过。`partial_write_report` 对每次 write 的每个记录前缀检查 before/after 状态；showcase 221/221、Batch 107/107、seeded 748/748 全部合法。三种新控件的报告都有 JSON，`controls`/`partial` 支持 `--json`，漏 sync_dir 与错误覆盖还有各自的保形 shrink。所有新控件都已进入 `selftest`。
 
-第二个真实引擎 adapter 是 [vellum 0.5.1](https://mooncakes.io/docs/Nanaloveyuki/vellum@0.5.1)：仅 native，用真实磁盘的 page file 和 `.wal`。每个边界从当前文件复制到新目录，再调用真实 `@vellum.open` 与游标读取；不修改引擎源码。未提交的 put 被明确视为未确认，控制会被抓到。
+第二个真实引擎 adapter 是 [vellum 0.5.1](https://mooncakes.io/docs/Nanaloveyuki/vellum@0.5.1)：仅 native，用真实磁盘的 page file 和 `.wal`。每个边界把当前文件复制到临时 scratch 目录，再调用真实 `@vellum.open` 与游标读取；不修改引擎源码。未提交的 put 被明确视为未确认，控制会被抓到。
+
+两个真实 adapter 现在除了 confirmed 边界，还记录**适配器步骤内部的公开子调用边界**：regolith 在 `Db::write` 后、`Db::flush` 后各记录一次；vellum 在 `begin` 后、事务修改后、`commit` 后、`close` 后记录。它们是真实引擎的适配器级 in-flight，不等价于枚举引擎内部每一次 storage write。另有一个 regolith 官方 `FailpointStorage` 的 torn-WAL 探针，在 WAL 写入真实触发故障并验证恢复到 before 状态。
+
+两个 adapter 都有 `to_adapter_report()`（共用 `mooncrash.adapter.v1`、`failure_signature`）和 `minimize_regolith_workload` / `minimize_vellum_workload` 入口；在 safe workload 上签名确认为 `None`、不缩小。尚未找到真实引擎的非人为失败，因此 adapter 专属 shrink 的“有失败时缩小”只做了 API/回归路径，没有反例演示；新负对照的 shrink 则有真失败演示（1、2 步）。
 
 ## 申报承诺 → 结项
 
 | 原计划 | 结果 |
 |---|---|
-| 第 1 周接真实存储 adapter | 已接 regolith 0.5.2；8/8 confirmed-flush；L0/L1/L2 均达到；不改引擎逻辑 |
+| 第 1 周接真实存储 adapter | 已接 regolith 0.5.2；24/24（8 边界 + 16 适配器级 in-flight）；L0/L1/L2 均达到；不改引擎逻辑 |
 | 第 2 周第二个独立引擎与更多负对照 | 第二个真实引擎 vellum 0.5.1（native 真实文件）；`SplitBatch` 对抗策略；漏 `sync_dir`、错误覆盖、unflushed/uncommitted put 负对照齐备 |
-| 第 3 周调用内/部分写语义 + 保形 shrink | 每步所有 fs mutation 的 in-flight 镜像；逐次 write 的记录字节前缀 oracle（221/221）；`failure_signature` 保形缩小 |
-| 第 4 周稳定 schema、CI、文档和演示 | 六个 JSON schema 由 core parser 验证；required CI（Ubuntu/Windows）+ 手动 macOS 观察项；结项报告和证据快照 |
+| 第 3 周调用内/部分写语义 + 保形 shrink | 参考 `CrashFs` in-flight + 两个真实 adapter 的适配器级 in-flight + regolith FailpointStorage torn-WAL；逐次 write 的 record 字节前缀 oracle（showcase 221/221、Batch 107/107、seeded 748/748）；`failure_signature` 保形缩小 |
+| 第 4 周稳定 schema、CI、文档和演示 | 正式 JSON Schema bundle（Draft 2020-12）+ `jsonschema` 验证 evidence；required CI（Ubuntu/Windows）+ 手动 macOS 观察项；结项报告和证据快照 |
 
 完整结项记录：[docs/final-report.md](docs/final-report.md)。原初审文案作为历史留档：[docs/initial-review.md](docs/initial-review.md)。
 
 ## 路线图
 
-- **v0.3.0（本版本）**：第二个真实引擎 vellum 0.5.1（native real files）；漏 `sync_dir`/错误覆盖负对照；每次 write 的 partial-write oracle；selftest 11 项；tests 28/28/28/30（114 次 target-test）。
+- **v0.4.0（本版本）**：共享 `AdapterReport` 契约；两个真实 adapter 的适配器级 in-flight；regolith FailpointStorage torn-WAL；Batch/seed partial-write 证据；新控件的 JSON 与保形 shrink；正式 JSON Schema bundle；selftest 12 项；tests 33/33/33/35（134 次 target-test）。
+- **v0.3.0**：第二个真实引擎 vellum 0.5.1（native real files）；漏 `sync_dir`/错误覆盖负对照；每次 write 的 partial-write oracle。
 - **v0.2.1**：768 个真实 regolith confirmed-flush 边界的 seeded stress，并发布 Mooncakes 包。
 - **v0.2.0**：in-flight 语义、保形 shrink、真实 regolith adapter、adversarial controls、CI 与结项证据。
-- **后续**：外部真实 adapter 的 per-engine in-flight IO 注入；更多引擎与故障类别；适配器接口泛化。
+- **后续**：真实引擎内部每一次 storage write 的完全枚举；更多引擎与故障类别；更完整的 adapter trait 抽象。
 - **v1.0**：稳定适配器接口与报告 schema、外部采纳案例、长期兼容承诺。
 
 ## Hackathon 材料

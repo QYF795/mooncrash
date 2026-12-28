@@ -1,0 +1,9 @@
+{
+  "schema": "mooncrash.partial_write.v1",
+  "write_points": 7,
+  "cuts_checked": 221,
+  "accepted": 221,
+  "rejected": 0,
+  "failure_free": true,
+  "first_bad_cut": null
+}
