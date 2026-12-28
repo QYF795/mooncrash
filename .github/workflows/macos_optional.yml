@@ -1,0 +1,58 @@
+name: macos-optional
+
+on:
+  workflow_dispatch:
+
+jobs:
+  check:
+    name: check (macos-latest, manual)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install MoonBit toolchain
+        uses: moonbit-community/setup-moonbit@04293a8a813bfd4b6c2fce22701b52ae1050d100
+
+      - name: moon version
+        run: |
+          moon version --all
+
+      - name: moon update
+        run: |
+          moon update
+
+      - name: moon check
+        run: moon check --target all --deny-warn
+
+      - name: format diff
+        run: |
+          moon fmt
+          git diff --exit-code
+
+      - name: moon test
+        run: |
+          moon test --target all --deny-warn
+
+      - name: moon test --release
+        run: |
+          moon test --target all --release --deny-warn
+
+      - name: MoonCrash selftest
+        run: |
+          moon run cmd/main --target wasm-gc -- selftest
+
+      - name: MoonCrash stress
+        run: |
+          moon run cmd/main --target wasm-gc -- stress
+
+      - name: MoonCrash quickstart
+        run: |
+          moon run examples/quickstart --target wasm-gc
+
+      - name: MoonCrash regolith adapter demo
+        run: |
+          moon run examples/regolith_demo --target wasm-gc
+
+      - name: MoonCrash regolith seeded stress
+        run: |
+          moon run examples/regolith_stress --target wasm-gc

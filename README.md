@@ -85,7 +85,7 @@ MoonCrash 因此不做另一个通用 WAL/KV，而是做 **oracle 与故障边�
 | 真实引擎 adapter | 完成（首个） | regolith 0.5.2 on `Storage::Memory`：8/8 confirmed-flush 边界；触发 L0/L1/L2；无 flush 负对照被抓 |
 | 真实引擎 seeded stress | 完成 | regolith 生成式 32 seeds × 24 步：768/768 confirmed-flush 边界通过；文件峰值 L0=1、L1=2、L2=2 |
 | 机器可读报告 | 完成 | campaign v2、shrink v2、stress v3、selftest v2、demo v2、regolith v1，均用 core `@json.parse` 或独立 JSON parser 验证 |
-| 回归网 | 完成 | 25 个测试 × wasm/wasm-gc/js/native 全过（100 次 target-test）；CI 必过项为 Ubuntu/Windows；macOS 仅在手动 `workflow_dispatch` 运行（hosted runner 容量不足时会排队 15 分钟后取消） |
+| 回归网 | 完成 | 25 个测试 × wasm/wasm-gc/js/native 全过（100 次 target-test）；CI 必过项为 Ubuntu/Windows；macOS 仅通过单独的 `macos-optional` workflow 手动运行（hosted runner 容量不足时会排队 15 分钟后取消） |
 | 其他真实引擎 / in-flight adapter | 下一阶段 | 当前真实 adapter 只验证 regolith 的 confirmed-flush 边界；未声称覆盖其 `flush` 内部所有存储写 |
 
 数字和运行命令见 [docs/acceptance.md](docs/acceptance.md) 与 [docs/evidence/](docs/evidence/)。

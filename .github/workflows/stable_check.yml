@@ -13,18 +13,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: ubuntu-latest
-            experimental: false
-          - os: windows-latest
-            experimental: false
-          - os: macos-latest
-            experimental: true
+        os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
-    # GitHub-hosted macOS capacity can leave a job queued until the 15-minute
-    # queue limit cancels it. On push/PR only Ubuntu and Windows run; the
-    # macOS signal is opt-in through workflow_dispatch.
-    if: ${{ !matrix.experimental || github.event_name == 'workflow_dispatch' }}
     steps:
       - uses: actions/checkout@v4
 

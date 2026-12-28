@@ -146,7 +146,7 @@ moon run examples/quickstart --target wasm-gc
 ## 8. CI 与可复现性
 
 - GitHub Actions 每个 push：`moon check --target all --deny-warn`、`moon fmt` diff gate、`moon test --target all`、`moon test --target all --release`、`selftest`、`stress`、`quickstart`。
-- required runner：Ubuntu、Windows 通过。macOS 仅通过手动 `workflow_dispatch` 运行：2026-12-27 实测多个自动 attempt 在 GitHub macOS 队列 15 分钟后被自动取消，而且 `continue-on-error` 对 cancelled job 并不阻止整个 run 失败；v0.2.0 有一次三平台全成功，v0.1.1 也三平台通过。为免 runner 容量把必过 CI 错误标红，push/PR 不再运行 macOS。
+- required runner：Ubuntu、Windows 通过。macOS 仅通过单独的 `.github/workflows/macos_optional.yml` 手动 `workflow_dispatch` 运行：2026-12-27 实测多个自动 attempt 在 GitHub macOS 队列 15 分钟后被自动取消，而且 `continue-on-error` 对 cancelled job 并不阻止整个 run 失败；v0.2.0 有一次三平台全成功，v0.1.1 也三平台通过。为免 runner 容量把必过 CI 错误标红，push/PR 不再运行 macOS。
 - `.gitattributes` 固定 LF，降低 Windows `moon fmt` 行尾噪声。
 - 版本、命令和证据：`docs/evidence/versions.txt`、`tests.txt`、`selftest.txt`、`demo.txt`、`demo.json`、`stress.txt`、`stress.json`、`quickstart.txt`、`regolith.txt`、`regolith.json`。
 

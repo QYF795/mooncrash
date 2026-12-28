@@ -12,7 +12,7 @@
 
 - Test suite: 25 tests on each of wasm / wasm-gc / js / native = 100 target-test runs.
 - Documentation records the Mooncakes install command and the new real-engine stress evidence.
-- CI: macOS is now opt-in through `workflow_dispatch`; push/PR jobs run and require Ubuntu + Windows. A queued macOS job can be cancelled by GitHub at the 15-minute queue limit, which still fails a run even with `continue-on-error`; the previous v0.2.0 run did pass all three platforms.
+- CI: push/PR jobs run and require Ubuntu + Windows. macOS moved to a separate manual `macos-optional` workflow (`workflow_dispatch`). A queued macOS job can be cancelled by GitHub at the 15-minute queue limit, which still fails a run even with `continue-on-error`; the previous v0.2.0 run did pass all three platforms.
 
 ## 0.2.0 — 2026-12-27
 

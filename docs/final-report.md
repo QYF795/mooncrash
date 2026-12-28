@@ -66,7 +66,7 @@ MoonCrash 已经从一个参考 WAL 原型，发展为同时覆盖**步骤返回
 - JSON schema：campaign v2、shrink v2、stress v3、selftest v2、demo v2、regolith v1；
 - 报告使用 core `@json.parse` 的测试与独立 Python 解析验证；
 - 25 个测试在 wasm / wasm-gc / js / native 全部通过（100 次）；
-- GitHub Actions：`moon check --target all --deny-warn`、fmt diff、`moon test --target all`、release tests、selftest、stress、quickstart、regolith demo、regolith seeded stress。push/PR 必过 Ubuntu/Windows；macOS 仅在手动 `workflow_dispatch` 运行（hosted runner 容量可能取消排队 15 分钟的 job，v0.2.0 曾三平台全通过）。
+- GitHub Actions：`moon check --target all --deny-warn`、fmt diff、`moon test --target all`、release tests、selftest、stress、quickstart、regolith demo、regolith seeded stress。push/PR 必过 Ubuntu/Windows；macOS 仅通过单独的 `macos-optional` workflow 手动运行（hosted runner 容量可能取消排队 15 分钟的 job，v0.2.0 曾三平台全通过）。
 - README、设计边界、adapter contract、验收记录、证据快照与 changelog 更新。
 
 ## 3. 可直接复核的命令
