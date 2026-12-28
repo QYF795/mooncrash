@@ -1,0 +1,11 @@
+import {
+  "QYF795/mooncrash/adapters/vellum" @adapter,
+}
+
+supported_targets = "native"
+
+pkgtype(kind: "executable")
+
+options(
+  "allow-experimental-packages": true,
+)

@@ -16,6 +16,8 @@ fn command_of(args : Array[String]) -> String {
       arg == "torn" ||
       arg == "shrink" ||
       arg == "stress" ||
+      arg == "controls" ||
+      arg == "partial" ||
       arg == "help" {
       return arg
     }
@@ -26,7 +28,7 @@ fn command_of(args : Array[String]) -> String {
 ///|
 fn print_help() -> Unit {
   println(
-    "MoonCrash 0.2.0 - crash-boundary testing for durable MoonBit code\n\nCommands:\n  demo [--json]      run safe, lossy and adversarial demonstrations\n  selftest [--json]  assert that the harness catches all negative controls\n  torn [--json]      run the byte-prefix torn-tail check\n  shrink [--json]    reduce the no-sync counterexample, keeping its signature\n  stress [--json]    run 32 deterministic generated workloads\n  help               show this text",
+    "MoonCrash 0.3.0 - crash-boundary testing for durable MoonBit code\n\nCommands:\n  demo [--json]      run safe, lossy and adversarial demonstrations\n  selftest [--json]  assert that the harness catches all negative controls\n  torn [--json]      run the byte-prefix torn-tail check\n  shrink [--json]    reduce the no-sync counterexample, keeping its signature\n  stress [--json]    run 32 deterministic generated workloads\n  controls          run directory-sync and wrong-overwrite negative controls\n  partial           run the per-write partial-record oracle\n  help               show this text",
   )
 }
 
@@ -67,7 +69,7 @@ fn demo_command(as_json : Bool) -> Int32 raise @mooncrash.FsError {
       "\n}",
     )
   } else {
-    println("MoonCrash 0.2.0 - reference WAL demonstration")
+    println("MoonCrash 0.3.0 - reference WAL demonstration")
     println(
       "workload: \{steps.length()} steps, checked at every step boundary plus in-flight filesystem mutations",
     )
@@ -118,6 +120,16 @@ fn selftest_command(as_json : Bool) -> Int32 raise @mooncrash.FsError {
     steps,
     @mooncrash.Durability::NoSync,
   )
+  let dir_safe = @mooncrash.rename_publish_control(
+    steps,
+    @mooncrash.RenamePolicy::Synced,
+  )
+  let dir_missing = @mooncrash.rename_publish_control(
+    steps,
+    @mooncrash.RenamePolicy::MissingSyncDir,
+  )
+  let overwrite = @mooncrash.wrong_overwrite_control(steps)
+  let partial = @mooncrash.partial_write_report(steps)
   let first_is_step_one = match lossy.first_failure() {
     Some(point) => point.step == 1 && point.detail == Some("missing alpha=1")
     None => false
@@ -147,6 +159,18 @@ fn selftest_command(as_json : Bool) -> Int32 raise @mooncrash.FsError {
     ),
     (
       "shrinker preserves in_flight:discontinuity for split-batch", split_shrink_ok,
+    ),
+    (
+      "rename publish with sync_dir passes every boundary and in-flight check",
+      dir_safe.failure_free(),
+    ),
+    ("missing-sync_dir negative control is rejected", dir_missing.detected()),
+    ("wrong-overwrite negative control is rejected", overwrite.detected()),
+    (
+      "partial-write oracle accepts every record cut on every write",
+      partial.failure_free() &&
+      partial.write_points == 7 &&
+      partial.cuts_checked == 221,
     ),
   ]
   let mut ok = true
@@ -284,6 +308,8 @@ fn dispatch(command : String, as_json : Bool) -> Int32 raise @mooncrash.FsError 
     "torn" => torn_command(as_json)
     "shrink" => shrink_command(as_json)
     "stress" => stress_command(as_json)
+    "controls" => controls_command()
+    "partial" => partial_command()
     "help" => {
       print_help()
       0
@@ -292,6 +318,43 @@ fn dispatch(command : String, as_json : Bool) -> Int32 raise @mooncrash.FsError 
       print_help()
       2
     }
+  }
+}
+
+///|
+fn controls_command() -> Int32 raise @mooncrash.FsError {
+  let steps = @mooncrash.showcase_workload()
+  let safe = @mooncrash.rename_publish_control(
+    steps,
+    @mooncrash.RenamePolicy::Synced,
+  )
+  let missing = @mooncrash.rename_publish_control(
+    steps,
+    @mooncrash.RenamePolicy::MissingSyncDir,
+  )
+  let overwrite = @mooncrash.wrong_overwrite_control(steps)
+  println("MoonCrash negative controls")
+  println(safe.to_text())
+  println(missing.to_text())
+  println(overwrite.to_text())
+  let ok = safe.failure_free() && missing.detected() && overwrite.detected()
+  println(if ok { "CONTROLS: PASS" } else { "CONTROLS: FAIL" })
+  if ok {
+    0
+  } else {
+    1
+  }
+}
+
+///|
+fn partial_command() -> Int32 raise @mooncrash.FsError {
+  let report = @mooncrash.partial_write_report(@mooncrash.showcase_workload())
+  println("MoonCrash partial-write oracle")
+  println(report.summary())
+  if report.failure_free() {
+    0
+  } else {
+    1
   }
 }
 

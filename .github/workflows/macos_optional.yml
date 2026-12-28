@@ -56,3 +56,15 @@ jobs:
       - name: MoonCrash regolith seeded stress
         run: |
           moon run examples/regolith_stress --target wasm-gc
+
+      - name: MoonCrash negative controls
+        run: |
+          moon run cmd/main --target wasm-gc -- controls
+
+      - name: MoonCrash partial-write oracle
+        run: |
+          moon run cmd/main --target wasm-gc -- partial
+
+      - name: MoonCrash vellum adapter demo
+        run: |
+          moon run examples/vellum_demo --target native

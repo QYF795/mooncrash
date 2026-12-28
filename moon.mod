@@ -1,6 +1,6 @@
 name = "QYF795/mooncrash"
 
-version = "0.2.1"
+version = "0.3.0"
 
 readme = "README.md"
 
@@ -21,5 +21,6 @@ preferred_target = "wasm"
 description = "Deterministic crash-boundary testing for MoonBit storage code: crash images, recovery oracles, torn-tail scans, and shrinkable counterexamples."
 
 import {
+  "Nanaloveyuki/vellum@0.5.1",
   "QYF795/regolith@0.5.2",
 }

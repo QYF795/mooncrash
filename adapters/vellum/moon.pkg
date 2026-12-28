@@ -1,0 +1,15 @@
+import {
+  "Nanaloveyuki/vellum" @engine,
+  "QYF795/mooncrash",
+  "moonbitlang/core/async",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/encoding/utf8",
+}
+
+supported_targets = "native"
+
+options(
+  "allow-experimental-packages": true,
+)
+
+warnings = "-unused_package"
