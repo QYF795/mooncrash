@@ -44,3 +44,15 @@ test "regolith adapter: report JSON parses and records compaction coverage" {
     _ => fail("missing points")
   }
 }
+
+///|
+test "regolith adapter: generated seeded workloads pass confirmed boundaries" {
+  let stress = run_regolith_stress(32, 24)
+  assert_eq(stress.campaigns, 32)
+  assert_eq(stress.boundaries, 768)
+  assert_eq(stress.passed, 768)
+  assert_eq(stress.failed, 0)
+  assert_true(stress.max_l0_files > 0)
+  assert_true(stress.max_l1_files > 0)
+  assert_true(stress.max_l2_files > 0)
+}

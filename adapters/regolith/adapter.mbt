@@ -375,6 +375,42 @@ pub fn regolith_workload() -> Array[Array[RegolithOp]] {
 }
 
 ///|
+fn regolith_ops_of_step(step : @mooncrash.Step) -> Array[RegolithOp] {
+  match step {
+    @mooncrash.Step::Put(key, value) => [RegolithOp::Put(key, value)]
+    @mooncrash.Step::Delete(key) => [RegolithOp::Delete(key)]
+    @mooncrash.Step::Flush => []
+    @mooncrash.Step::Batch(ops) => {
+      let mapped : Array[RegolithOp] = []
+      for op in ops {
+        match op {
+          @mooncrash.WalOp::Set(key, value) =>
+            mapped.push(RegolithOp::Put(key, value))
+          @mooncrash.WalOp::Remove(key) => mapped.push(RegolithOp::Delete(key))
+        }
+      }
+      mapped
+    }
+  }
+}
+
+///|
+/// Reuse MoonCrash's deterministic seeded workload as confirmed regolith
+/// transactions. A `Flush` step becomes an empty batch followed by flush;
+/// every other step becomes one WriteBatch-commit boundary.
+pub fn generated_regolith_workload(
+  seed : Int32,
+  length : Int32,
+) -> Array[Array[RegolithOp]] {
+  let steps = @mooncrash.generated_workload(seed, length)
+  let out : Array[Array[RegolithOp]] = []
+  for step in steps {
+    out.push(regolith_ops_of_step(step))
+  }
+  out
+}
+
+///|
 pub fn run_regolith_campaign(
   steps : Array[Array[RegolithOp]],
 ) -> RegolithReport raise AdapterError {
@@ -428,6 +464,68 @@ pub fn run_regolith_campaign(
     max_l0_files: max_l0,
     max_l1_files: max_l1,
     max_l2_files: max_l2,
+  }
+}
+
+///|
+pub(all) struct RegolithStress {
+  campaigns : Int32
+  boundaries : Int32
+  passed : Int32
+  failed : Int32
+  max_l0_files : Int32
+  max_l1_files : Int32
+  max_l2_files : Int32
+  seed : Int32
+  steps_per_seed : Int32
+}
+
+///|
+pub fn RegolithStress::to_text(self : RegolithStress) -> String {
+  "regolith stress: \{self.passed}/\{self.boundaries} confirmed boundaries passed across \{self.campaigns} campaigns (seed \{self.seed}..\{self.seed + self.campaigns - 1}, \{self.steps_per_seed} steps each), \{self.failed} failed\n  compaction peaks: L0=\{self.max_l0_files}, L1=\{self.max_l1_files}, L2=\{self.max_l2_files}"
+}
+
+///|
+/// Deterministic real-engine pressure: convert seeds 1..seed_count of the
+/// MoonCrash generator into confirmed regolith transactions and reopen from a
+/// fresh Storage::Memory snapshot after every flush boundary.
+pub fn run_regolith_stress(
+  seed_count : Int32,
+  length : Int32,
+) -> RegolithStress raise AdapterError {
+  let mut boundaries = 0
+  let mut passed = 0
+  let mut failed = 0
+  let mut max_l0 = 0
+  let mut max_l1 = 0
+  let mut max_l2 = 0
+  for seed = 1; seed <= seed_count; seed = seed + 1 {
+    let report = run_regolith_campaign(
+      generated_regolith_workload(seed, length),
+    )
+    boundaries = boundaries + report.total_points()
+    passed = passed + report.passed_points()
+    failed = failed + report.failed_points()
+    if report.max_l0_files > max_l0 {
+      max_l0 = report.max_l0_files
+    }
+    if report.max_l1_files > max_l1 {
+      max_l1 = report.max_l1_files
+    }
+    if report.max_l2_files > max_l2 {
+      max_l2 = report.max_l2_files
+    }
+  }
+  {
+    campaigns: seed_count,
+    boundaries,
+    passed,
+    failed,
+    max_l0_files: max_l0,
+    max_l1_files: max_l1,
+    max_l2_files: max_l2,
+    seed: 1,
+    steps_per_seed: length,
   }
 }
 
