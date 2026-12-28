@@ -1,0 +1,935 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/QYF795/mooncrash/schema/reports-2026-12.schema.json",
+  "title": "MoonCrash report contract bundle v0.4",
+  "description": "Explicit JSON Schema (Draft 2020-12) for MoonCrash machine-readable reports. Top-level oneOf selects by the report's schema const.",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/campaign"
+    },
+    {
+      "$ref": "#/$defs/torn"
+    },
+    {
+      "$ref": "#/$defs/shrink"
+    },
+    {
+      "$ref": "#/$defs/stress"
+    },
+    {
+      "$ref": "#/$defs/selftest"
+    },
+    {
+      "$ref": "#/$defs/demo"
+    },
+    {
+      "$ref": "#/$defs/adapter"
+    },
+    {
+      "$ref": "#/$defs/regolith"
+    },
+    {
+      "$ref": "#/$defs/negative_control"
+    },
+    {
+      "$ref": "#/$defs/controls"
+    },
+    {
+      "$ref": "#/$defs/partial_write"
+    }
+  ],
+  "$defs": {
+    "state": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "value"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "crash_point": {
+      "type": "object",
+      "properties": {
+        "step": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "passed": {
+          "type": "boolean"
+        },
+        "detail": {
+          "type": [
+            "null",
+            "string"
+          ]
+        },
+        "expected": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "key": {
+                "type": "string"
+              },
+              "value": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "key",
+              "value"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "actual": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "key": {
+                "type": "string"
+              },
+              "value": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "key",
+              "value"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "step",
+        "passed",
+        "detail",
+        "expected",
+        "actual"
+      ],
+      "additionalProperties": false
+    },
+    "inflight_point": {
+      "type": "object",
+      "properties": {
+        "step": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "operation": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "passed": {
+          "type": "boolean"
+        },
+        "detail": {
+          "type": [
+            "null",
+            "string"
+          ]
+        },
+        "expected_before": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "key": {
+                "type": "string"
+              },
+              "value": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "key",
+              "value"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "expected_after": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "key": {
+                "type": "string"
+              },
+              "value": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "key",
+              "value"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "actual": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "key": {
+                "type": "string"
+              },
+              "value": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "key",
+              "value"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "step",
+        "operation",
+        "passed",
+        "detail",
+        "expected_before",
+        "expected_after",
+        "actual"
+      ],
+      "additionalProperties": false
+    },
+    "campaign": {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "mooncrash.campaign.v2"
+        },
+        "mode": {
+          "type": "string"
+        },
+        "total_steps": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "boundary_total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "boundary_passed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "boundary_failed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "in_flight_total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "in_flight_passed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "in_flight_failed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "total_checks": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "passed_checks": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "failed_checks": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "failure_free": {
+          "type": "boolean"
+        },
+        "points": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/crash_point"
+          }
+        },
+        "in_flight_points": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/inflight_point"
+          }
+        }
+      },
+      "required": [
+        "schema",
+        "mode",
+        "total_steps",
+        "boundary_total",
+        "boundary_passed",
+        "boundary_failed",
+        "in_flight_total",
+        "in_flight_passed",
+        "in_flight_failed",
+        "total_checks",
+        "passed_checks",
+        "failed_checks",
+        "failure_free",
+        "points",
+        "in_flight_points"
+      ],
+      "additionalProperties": false
+    },
+    "torn": {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "mooncrash.torn_tail.v1"
+        },
+        "total_cuts": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "accepted": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "rejected": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "first_rejected": {
+          "type": [
+            "null",
+            "integer"
+          ]
+        },
+        "failure_free": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "schema",
+        "total_cuts",
+        "accepted",
+        "rejected",
+        "first_rejected",
+        "failure_free"
+      ],
+      "additionalProperties": false
+    },
+    "shrink": {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "mooncrash.shrink.v2"
+        },
+        "original_steps": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "minimal_steps": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "trials": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "reduced": {
+          "type": "boolean"
+        },
+        "signature": {
+          "type": [
+            "null",
+            "string"
+          ]
+        },
+        "steps": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "schema",
+        "original_steps",
+        "minimal_steps",
+        "trials",
+        "reduced",
+        "signature",
+        "steps"
+      ],
+      "additionalProperties": false
+    },
+    "stress": {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "mooncrash.stress.v3"
+        },
+        "seeds": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "steps_per_seed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "safe_campaigns_passed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "negative_controls_caught": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "split_batch_cases_caught": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "boundary_checks": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "in_flight_checks": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "total_checks": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "ok": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "schema",
+        "seeds",
+        "steps_per_seed",
+        "safe_campaigns_passed",
+        "negative_controls_caught",
+        "split_batch_cases_caught",
+        "boundary_checks",
+        "in_flight_checks",
+        "total_checks",
+        "ok"
+      ],
+      "additionalProperties": false
+    },
+    "selftest": {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "mooncrash.selftest.v2"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "checks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "passed": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "name",
+              "passed"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "schema",
+        "ok",
+        "checks"
+      ],
+      "additionalProperties": false
+    },
+    "demo": {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "mooncrash.demo.v2"
+        },
+        "verdict_ok": {
+          "type": "boolean"
+        },
+        "safe": {
+          "$ref": "#/$defs/campaign"
+        },
+        "negative_control": {
+          "$ref": "#/$defs/campaign"
+        },
+        "split_batch_negative_control": {
+          "$ref": "#/$defs/campaign"
+        },
+        "torn_tail": {
+          "$ref": "#/$defs/torn"
+        },
+        "shrink": {
+          "$ref": "#/$defs/shrink"
+        }
+      },
+      "required": [
+        "schema",
+        "verdict_ok",
+        "safe",
+        "negative_control",
+        "split_batch_negative_control",
+        "torn_tail",
+        "shrink"
+      ],
+      "additionalProperties": false
+    },
+    "adapter": {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "mooncrash.adapter.v1"
+        },
+        "engine": {
+          "type": "string"
+        },
+        "boundary_label": {
+          "type": "string"
+        },
+        "total_steps": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "boundary_total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "boundary_passed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "boundary_failed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "in_flight_total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "in_flight_passed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "in_flight_failed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "total_checks": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "passed_checks": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "failed_checks": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "failure_free": {
+          "type": "boolean"
+        },
+        "failure_signature": {
+          "type": [
+            "null",
+            "string"
+          ]
+        },
+        "points": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/crash_point"
+          }
+        },
+        "in_flight_points": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/inflight_point"
+          }
+        }
+      },
+      "required": [
+        "schema",
+        "engine",
+        "boundary_label",
+        "total_steps",
+        "boundary_total",
+        "boundary_passed",
+        "boundary_failed",
+        "in_flight_total",
+        "in_flight_passed",
+        "in_flight_failed",
+        "total_checks",
+        "passed_checks",
+        "failed_checks",
+        "failure_free",
+        "failure_signature",
+        "points",
+        "in_flight_points"
+      ],
+      "additionalProperties": false
+    },
+    "regolith_point": {
+      "type": "object",
+      "properties": {
+        "step": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "passed": {
+          "type": "boolean"
+        },
+        "detail": {
+          "type": [
+            "null",
+            "string"
+          ]
+        },
+        "expected": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "key": {
+                "type": "string"
+              },
+              "value": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "key",
+              "value"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "actual": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "key": {
+                "type": "string"
+              },
+              "value": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "key",
+              "value"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "step",
+        "passed",
+        "detail",
+        "expected",
+        "actual"
+      ],
+      "additionalProperties": false
+    },
+    "regolith": {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "mooncrash.regolith.v2"
+        },
+        "engine": {
+          "type": "string"
+        },
+        "storage": {
+          "type": "string"
+        },
+        "durability_contract": {
+          "type": "string"
+        },
+        "total_points": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "passed_points": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "failed_points": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "in_flight_total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "in_flight_passed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "in_flight_failed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "total_checks": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "passed_checks": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "failure_free": {
+          "type": "boolean"
+        },
+        "max_l0_files": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "max_l1_files": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "max_l2_files": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "final_files": {
+          "type": "object",
+          "properties": {
+            "l0": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "l1": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "l2": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "l0",
+            "l1",
+            "l2"
+          ],
+          "additionalProperties": false
+        },
+        "points": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/regolith_point"
+          }
+        },
+        "in_flight_points": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/inflight_point"
+          }
+        }
+      },
+      "required": [
+        "schema",
+        "engine",
+        "storage",
+        "durability_contract",
+        "total_points",
+        "passed_points",
+        "failed_points",
+        "in_flight_total",
+        "in_flight_passed",
+        "in_flight_failed",
+        "total_checks",
+        "passed_checks",
+        "failure_free",
+        "max_l0_files",
+        "max_l1_files",
+        "max_l2_files",
+        "final_files",
+        "points",
+        "in_flight_points"
+      ],
+      "additionalProperties": false
+    },
+    "negative_control": {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "mooncrash.negative_control.v1"
+        },
+        "name": {
+          "type": "string"
+        },
+        "boundary_total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "boundary_passed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "boundary_failed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "in_flight_total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "in_flight_passed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "in_flight_failed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "total_checks": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "passed_checks": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "detected": {
+          "type": "boolean"
+        },
+        "failure_signature": {
+          "type": [
+            "null",
+            "string"
+          ]
+        },
+        "first_failure": {
+          "type": [
+            "null",
+            "string"
+          ]
+        }
+      },
+      "required": [
+        "schema",
+        "name",
+        "boundary_total",
+        "boundary_passed",
+        "boundary_failed",
+        "in_flight_total",
+        "in_flight_passed",
+        "in_flight_failed",
+        "total_checks",
+        "passed_checks",
+        "detected",
+        "failure_signature",
+        "first_failure"
+      ],
+      "additionalProperties": false
+    },
+    "controls": {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "mooncrash.controls.v1"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "safe": {
+          "$ref": "#/$defs/negative_control"
+        },
+        "missing_sync_dir": {
+          "$ref": "#/$defs/negative_control"
+        },
+        "wrong_overwrite": {
+          "$ref": "#/$defs/negative_control"
+        }
+      },
+      "required": [
+        "schema",
+        "ok",
+        "safe",
+        "missing_sync_dir",
+        "wrong_overwrite"
+      ],
+      "additionalProperties": false
+    },
+    "partial_write": {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "mooncrash.partial_write.v1"
+        },
+        "write_points": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "cuts_checked": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "accepted": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "rejected": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "failure_free": {
+          "type": "boolean"
+        },
+        "first_bad_cut": {
+          "type": [
+            "null",
+            "integer"
+          ]
+        }
+      },
+      "required": [
+        "schema",
+        "write_points",
+        "cuts_checked",
+        "accepted",
+        "rejected",
+        "failure_free",
+        "first_bad_cut"
+      ],
+      "additionalProperties": false
+    }
+  }
+}
