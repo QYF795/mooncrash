@@ -9,6 +9,7 @@
 - The core `cmd/main` no longer imports regolith; the regolith FailpointStorage TornWrite assertion moved to the regolith adapter test. Core selftest now has 11 assertions (from 12); adapter validation still covers it.
 - CI and docs now invoke adapter examples via `moon -C adapters/regolith run examples/...` / `moon -C adapters/vellum run examples/...`.
 - Root `moon check --target all` / `moon test --target all` work through `moon.work` and still aggregate 34/34/34/36 tests (138 target-test runs).
+- Added a root `.moonignore` so the published core archive excludes `/adapters/` and `/moon.work`; dry-run package contains 58 files with no adapter directory.
 
 ### Verified
 

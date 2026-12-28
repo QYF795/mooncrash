@@ -190,6 +190,8 @@ moon.work members:
 
 adapter 的源码目录和证据链接保持不变，但 `adapters/regolith/moon.mod` 与 `adapters/vellum/moon.mod` 使它们成为独立 module；各自的 examples 也随 module 移动。核心 `cmd/main` 不再 import 任何 adapter，核心 selftest 是 11 项；regolith FailpointStorage TornWrite 的断言仍在 regolith module 的 `adapter_wbtest.mbt`。在同一 workspace 根执行 `moon test --target all` 仍汇总 34/34/34/36 个测试。
 
+核心 module 的 `.moonignore` 明确排除 `/adapters/` 和 `/moon.work`，因此发布到 Mooncakes 的核心归档也不含外部 adapter 源文件。
+
 ## 结论边界：已证明与未证明
 
 ### 已证明（有限模型内）

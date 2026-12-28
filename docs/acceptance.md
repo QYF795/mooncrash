@@ -11,6 +11,7 @@
 - 真实引擎 2：pinned `Nanaloveyuki/vellum@0.5.1`（Mooncakes），只通过公开 native API 与真实磁盘 page file / WAL。
 - 分发：`QYF795/mooncrash` 核心 module 0.5.0 零第三方依赖；两个独立 module `QYF795/mooncrash-regolith@0.5.0` 与 `QYF795/mooncrash-vellum@0.5.0` 可选安装。仓库 `moon.work` 同时包含这三个 member。
 - 核心 `moon.mod` 没有任何 `import`；regolith 与 vellum 仅出现在各自 adapter module 的依赖里。`moon tree` 对核心显示 `(no dependencies)`；`moon -C adapters/regolith tree` 显示 core + regolith → moonbitlang/x。
+- 核心发布包使用 `.moonignore` 排除 `/adapters/` 与 `/moon.work`；`moon -C . publish --dry-run` 对解压包校验通过，包内文件数 58、无 `adapters/` 条目。
 
 ## 2. 全量测试
 

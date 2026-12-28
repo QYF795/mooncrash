@@ -7,6 +7,8 @@
 > 状态：**0.5.0 · 结项候选版本**。**核心模块真正零第三方依赖**：`moon.mod` 没有任何 `import`。两个可选 adapter 是独立 workspace modules：`QYF795/mooncrash-regolith`（固定依赖 `QYF795/regolith@0.5.2`）与 `QYF795/mooncrash-vellum`（固定依赖 `Nanaloveyuki/vellum@0.5.1`，仅 native、使用真实文件）。它们不进入核心模块的依赖图。
 >
 > Mooncakes：`moon add QYF795/mooncrash@0.5.0`；需要真实引擎时分别 `moon add QYF795/mooncrash-regolith@0.5.0` / `moon add QYF795/mooncrash-vellum@0.5.0`。仓库内用 `moon.work` 同时开发这三个 module。模型化/进程级持久性，不是硬件掉电证明。
+>
+> 核心发布包由 `.moonignore` 排除 `/adapters/` 和 `/moon.work`；`moon -C . publish --dry-run` 的干净解压校验显示核心包不含 adapter 目录。
 
 ## 60 秒复核
 
