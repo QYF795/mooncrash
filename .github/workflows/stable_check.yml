@@ -70,3 +70,7 @@ jobs:
       - name: MoonCrash regolith adapter demo
         run: |
           moon run examples/regolith_demo --target wasm-gc
+
+      - name: MoonCrash regolith seeded stress
+        run: |
+          moon run examples/regolith_stress --target wasm-gc
