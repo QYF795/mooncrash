@@ -1,4 +1,4 @@
-MoonCrash 0.4.1 - reference WAL demonstration
+MoonCrash 0.5.0 - reference WAL demonstration
 workload: 8 steps, checked at every step boundary plus in-flight filesystem mutations
 
 sync_each: 24/24 checks passed (9/9 boundary + 15/15 in-flight), 0 failed

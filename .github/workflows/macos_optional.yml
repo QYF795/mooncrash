@@ -60,11 +60,11 @@ jobs:
 
       - name: MoonCrash regolith adapter demo
         run: |
-          moon run examples/regolith_demo --target wasm-gc
+          moon -C adapters/regolith run examples/regolith_demo --target wasm-gc
 
       - name: MoonCrash regolith seeded stress
         run: |
-          moon run examples/regolith_stress --target wasm-gc
+          moon -C adapters/regolith run examples/regolith_stress --target wasm-gc
 
       - name: MoonCrash negative controls
         run: |
@@ -76,4 +76,4 @@ jobs:
 
       - name: MoonCrash vellum adapter demo
         run: |
-          moon run examples/vellum_demo --target native
+          moon -C adapters/vellum run examples/vellum_demo --target native

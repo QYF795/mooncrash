@@ -28,7 +28,7 @@ fn command_of(args : Array[String]) -> String {
 ///|
 fn print_help() -> Unit {
   println(
-    "MoonCrash 0.4.1 - crash-boundary testing for durable MoonBit code\n\nCommands:\n  demo [--json]      run safe, lossy and adversarial demonstrations\n  selftest [--json]  assert that the harness catches all negative controls\n  torn [--json]      run the byte-prefix torn-tail check\n  shrink [--json]    reduce the no-sync counterexample, keeping its signature\n  stress [--json]    run 32 deterministic generated workloads\n  controls [--json]  run directory-sync and wrong-overwrite negative controls\n  partial [--json]   run the per-write partial-record oracle\n  help               show this text",
+    "MoonCrash 0.5.0 - crash-boundary testing for durable MoonBit code\n\nCommands:\n  demo [--json]      run safe, lossy and adversarial demonstrations\n  selftest [--json]  assert that the harness catches all negative controls\n  torn [--json]      run the byte-prefix torn-tail check\n  shrink [--json]    reduce the no-sync counterexample, keeping its signature\n  stress [--json]    run 32 deterministic generated workloads\n  controls [--json]  run directory-sync and wrong-overwrite negative controls\n  partial [--json]   run the per-write partial-record oracle\n  help               show this text",
   )
 }
 
@@ -69,7 +69,7 @@ fn demo_command(as_json : Bool) -> Int32 raise @mooncrash.FsError {
       "\n}",
     )
   } else {
-    println("MoonCrash 0.4.1 - reference WAL demonstration")
+    println("MoonCrash 0.5.0 - reference WAL demonstration")
     println(
       "workload: \{steps.length()} steps, checked at every step boundary plus in-flight filesystem mutations",
     )
@@ -130,15 +130,6 @@ fn selftest_command(as_json : Bool) -> Int32 raise @mooncrash.FsError {
   )
   let overwrite = @mooncrash.wrong_overwrite_control(steps)
   let partial = @mooncrash.partial_write_report(steps)
-  let regolith_torn_ok = try {
-    let probe = @regolith.regolith_torn_wal_probe()
-    probe.fired &&
-    probe.error_seen &&
-    probe.passed &&
-    probe.actual == [("alpha", "1")]
-  } catch {
-    _ => false
-  }
   let first_is_step_one = match lossy.first_failure() {
     Some(point) => point.step == 1 && point.detail == Some("missing alpha=1")
     None => false
@@ -180,9 +171,6 @@ fn selftest_command(as_json : Bool) -> Int32 raise @mooncrash.FsError {
       partial.failure_free() &&
       partial.write_points == 7 &&
       partial.cuts_checked == 221,
-    ),
-    (
-      "regolith FailpointStorage TornWrite recovers to before state", regolith_torn_ok,
     ),
   ]
   let mut ok = true

@@ -1,0 +1,5 @@
+import {
+  "QYF795/mooncrash-regolith" @regolith,
+}
+
+pkgtype(kind: "executable")

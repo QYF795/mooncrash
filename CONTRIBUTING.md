@@ -20,9 +20,9 @@ moon run cmd/main --target wasm-gc -- selftest
 moon run cmd/main --target wasm-gc -- stress
 moon run cmd/main --target wasm-gc -- controls
 moon run cmd/main --target wasm-gc -- partial
-moon run examples/regolith_demo --target wasm-gc
-moon run examples/regolith_stress --target wasm-gc
-moon run examples/vellum_demo --target native
+moon -C adapters/regolith run examples/regolith_demo --target wasm-gc
+moon -C adapters/regolith run examples/regolith_stress --target wasm-gc
+moon -C adapters/vellum run examples/vellum_demo --target native
 ```
 
 Please keep the intentionally unsafe `NoSync` and `SplitBatch` policies, and the missing-sync_dir/wrong-overwrite controls, clearly labelled; they exist as negative controls. Do not weaken an oracle or special-case an expected failure to make them pass.

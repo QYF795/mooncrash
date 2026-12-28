@@ -1,6 +1,6 @@
 # Storage adapter contract
 
-**Status (v0.4.1): two real adapters implement this contract, now with a shared `AdapterReport` / `CrashPoint` / `InFlightPoint` / `failure_signature` contract and formal JSON Schema.**
+**Status (v0.5.0): two real adapters implement this contract in separate workspace modules (`QYF795/mooncrash-regolith`, `QYF795/mooncrash-vellum`), with a shared `AdapterReport` / `CrashPoint` / `InFlightPoint` / `failure_signature` contract and formal JSON Schema. The core `QYF795/mooncrash` module has no third-party dependencies.**
 
 - `QYF795/regolith@0.5.2` over `Storage::Memory`. 8-step workload **24/24** (8 confirmed-flush boundaries + 16 adapter-level in-flight); generated 32 × 24 = **768 boundaries + 1536 in-flight**; compaction peaks L0=1 / L1=2 / L2=2; official `FailpointStorage` TornWrite-WAL probe recovers to before. Implementation: [`adapters/regolith/`](../adapters/regolith/).
 - `Nanaloveyuki/vellum@0.5.1`, native-only, with real disk page file and sibling `.wal`. 8-step workload **37/37** (9 confirmed transaction boundaries + 28 adapter-level in-flight); fresh-directory reopen; main file 8192 bytes; uncommitted-put control is caught. Implementation: [`adapters/vellum/`](../adapters/vellum/).
@@ -61,7 +61,7 @@ Output: **24/24 checks** (8 confirmed-flush + 16 adapter-level in-flight); peak 
 
 For the first adapter (regolith 0.5.2):
 
-- [x] Clean-clone command builds the adapter and runs one documented workload: `moon run examples/regolith_demo --target wasm-gc`.
+- [x] Clean-clone command builds the adapter and runs one documented workload: `moon -C adapters/regolith run examples/regolith_demo --target wasm-gc`.
 - [x] Safe baseline has zero failed boundaries with full count: 24/24 regolith checks (8 boundary + 16 in-flight) and 37/37 vellum checks (9 boundary + 28 in-flight).
 - [x] At least one deliberate negative control is rejected: `unflushed_put_control` reports expected `ghost=1`, recovered empty, `caught=true`.
 - [x] Production durability configuration named explicitly: regolith docs/durability.md, process-crash level; Storage::Memory; test-only compaction thresholds disclosed.

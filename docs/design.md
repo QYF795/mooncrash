@@ -1,4 +1,4 @@
-# MoonCrash 设计与边界（v0.4）
+# MoonCrash 设计与边界（v0.5）
 
 ## 目标与不变量
 
@@ -176,6 +176,19 @@ showcase：**7 次 write calls、221/221 cuts 合法、0 rejected**；`batch_wor
 边界：这是共享的**报告/签名契约**，不是统一的可执行 trait；sync 的 regolith 与 async 的 vellum 仍有各自的 runner、report 类型及专属 shrink 函数。没有声称已经做成任意引擎仅靠一个 interface 即可接入。
 
 `schema/mooncrash-reports.schema.json` 是正式的 Draft 2020-12 bundle，覆盖 11 个顶层报告族；`tools/validate_schemas.py` 用 `jsonschema` 对 `docs/evidence/*.json` 做验证。这是格式契约，不是未来版本兼容性的自动证明。
+
+## Module boundaries（v0.5）
+
+核心 `QYF795/mooncrash` 的 `moon.mod` 没有任何 `import`，满足申报书“纯 MoonBit、零第三方依赖”。外部引擎只在独立 workspace members 中出现：
+
+```text
+moon.work members:
+  .                          QYF795/mooncrash            (no dependencies)
+  ./adapters/regolith        QYF795/mooncrash-regolith   -> core + QYF795/regolith@0.5.2
+  ./adapters/vellum          QYF795/mooncrash-vellum      -> core + Nanaloveyuki/vellum@0.5.1
+```
+
+adapter 的源码目录和证据链接保持不变，但 `adapters/regolith/moon.mod` 与 `adapters/vellum/moon.mod` 使它们成为独立 module；各自的 examples 也随 module 移动。核心 `cmd/main` 不再 import 任何 adapter，核心 selftest 是 11 项；regolith FailpointStorage TornWrite 的断言仍在 regolith module 的 `adapter_wbtest.mbt`。在同一 workspace 根执行 `moon test --target all` 仍汇总 34/34/34/36 个测试。
 
 ## 结论边界：已证明与未证明
 

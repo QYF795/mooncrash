@@ -1,0 +1,5 @@
+members = [
+  ".",
+  "./adapters/regolith",
+  "./adapters/vellum",
+]

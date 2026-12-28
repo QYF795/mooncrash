@@ -1,5 +1,5 @@
 import {
-  "QYF795/mooncrash/adapters/vellum" @adapter,
+  "QYF795/mooncrash-vellum" @adapter,
 }
 
 supported_targets = "native"

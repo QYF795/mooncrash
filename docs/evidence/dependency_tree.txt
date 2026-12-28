@@ -1,0 +1,14 @@
+﻿### core: moon tree (workspace root)
+QYF795/mooncrash@0.5.0 (local C:\Users\qyf_5\OneDrive\Desktop\黑客松\mooncrash) [workspace member]:
+  (no dependencies)
+
+### regolith module: moon -C adapters/regolith tree
+QYF795/mooncrash-regolith@0.5.0 (local C:\Users\qyf_5\OneDrive\Desktop\黑客松\mooncrash\adapters\regolith) [workspace member]:
+├─ QYF795/mooncrash -> QYF795/mooncrash@0.5.0 (local C:\Users\qyf_5\OneDrive\Desktop\黑客松\mooncrash) [workspace member]
+└─ QYF795/regolith -> QYF795/regolith@0.5.2
+   └─ moonbitlang/x -> moonbitlang/x@0.5.7
+
+### vellum module: moon -C adapters/vellum tree
+QYF795/mooncrash-vellum@0.5.0 (local C:\Users\qyf_5\OneDrive\Desktop\黑客松\mooncrash\adapters\vellum) [workspace member]:
+├─ Nanaloveyuki/vellum -> Nanaloveyuki/vellum@0.5.1
+└─ QYF795/mooncrash -> QYF795/mooncrash@0.5.0 (local C:\Users\qyf_5\OneDrive\Desktop\黑客松\mooncrash) [workspace member]

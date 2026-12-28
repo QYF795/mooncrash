@@ -12,7 +12,6 @@
   {"name": "rename publish with sync_dir passes every boundary and in-flight check", "passed": true},
   {"name": "missing-sync_dir negative control is rejected", "passed": true},
   {"name": "wrong-overwrite negative control is rejected", "passed": true},
-  {"name": "partial-write oracle accepts every record cut on every write", "passed": true},
-  {"name": "regolith FailpointStorage TornWrite recovers to before state", "passed": true}
+  {"name": "partial-write oracle accepts every record cut on every write", "passed": true}
   ]
 }

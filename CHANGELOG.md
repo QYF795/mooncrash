@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.5.0 — 2026-12-28
+
+### Changed
+
+- Restored the original "core is zero third-party dependency" promise structurally: `moon.work` now manages three modules — core `QYF795/mooncrash@0.5.0` with an empty `moon.mod` dependency list, `QYF795/mooncrash-regolith@0.5.0` and `QYF795/mooncrash-vellum@0.5.0` as separate optional modules.
+- Adapter sources remain at `adapters/regolith` and `adapters/vellum` but now each has its own `moon.mod`; their examples moved under `adapters/<engine>/examples/`. Core examples stay in `examples/quickstart`.
+- The core `cmd/main` no longer imports regolith; the regolith FailpointStorage TornWrite assertion moved to the regolith adapter test. Core selftest now has 11 assertions (from 12); adapter validation still covers it.
+- CI and docs now invoke adapter examples via `moon -C adapters/regolith run examples/...` / `moon -C adapters/vellum run examples/...`.
+- Root `moon check --target all` / `moon test --target all` work through `moon.work` and still aggregate 34/34/34/36 tests (138 target-test runs).
+
+### Verified
+
+- `moon tree` on the core shows `(no dependencies)`; regolith module tree shows core + regolith → moonbitlang/x; vellum module tree shows core + vellum.
+- Core module and adapter modules compile and test under one workspace; adapter tests still pass 24/24 + 37/37.
+
 ## 0.4.1 — 2026-12-28
 
 ### Fixed

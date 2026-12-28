@@ -1,5 +1,0 @@
-import {
-  "QYF795/mooncrash/adapters/regolith",
-}
-
-pkgtype(kind: "executable")

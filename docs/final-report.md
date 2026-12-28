@@ -1,4 +1,4 @@
-# MoonCrash v0.4.1 结项报告
+# MoonCrash v0.5.0 结项报告
 
 > 结项候选版本，日期 2026-12-28。以下“已通过”均指仓库中可复跑的检查，不代表主办方已经完成正式验收。
 
@@ -14,7 +14,8 @@ MoonCrash 已经从一个参考 WAL 原型，发展为同时覆盖**步骤返回
 - 共享的 `AdapterReport` / `CrashPoint` / `InFlightPoint` / `failure_signature` 契约；两个真实 adapter 的适配器级 in-flight；
 - regolith 官方 `FailpointStorage` 的 TornWrite-WAL 真实引擎故障探针；
 - 保 `failure_signature` 的缩小器；
-- 34/34/34/36 个测试通过 wasm/wasm-gc/js/native（138 次 target-test）、12 个 selftest 断言、32-seed stress 和 required CI（Ubuntu/Windows，macOS 为手动观察项）；
+- 核心 module 真正零第三方依赖；两个真实引擎 adapter 是独立 workspace modules（`QYF795/mooncrash-regolith` / `QYF795/mooncrash-vellum`），不进入核心依赖图；
+- 34/34/34/36 个测试通过 wasm/wasm-gc/js/native（138 次 target-test）、11 个核心 selftest 断言、32-seed stress 和 required CI（Ubuntu/Windows，macOS 为手动观察项）；
 - 正式 Draft 2020-12 JSON Schema bundle + `jsonschema` 对全部 evidence 的真实验证。
 
 **最重要的一条结果不是“全绿”，而是“该红的一定红”：** `SplitBatch` 让 4/4 个整步边界通过，却因 in-flight 检查在 3 个调用内点失败而被拒绝；`NoSync` 的 17 个检查失败 12 个；regolith 的无 `flush` 控制丢失 `ghost=1` 被抓。
@@ -23,7 +24,7 @@ MoonCrash 已经从一个参考 WAL 原型，发展为同时覆盖**步骤返回
 
 ### 第 1 周：接真实存储 adapter
 
-**交付：** `adapters/regolith/`、`examples/regolith_demo/`、`examples/regolith_stress/`、4 个 adapter 测试。
+**交付：** `adapters/regolith/`、`adapters/regolith/examples/regolith_demo/`、`adapters/regolith/examples/regolith_stress/`、4 个 adapter 测试。
 
 - 只通过公开 API：`WriteBatch`、`Db::write`、`Db::flush`、`list/read`、`Db::open_with_options`、`Db::scan`。
 - 每个 step 是一个 atomic `WriteBatch` + `flush`；`flush` 返回是 regolith 文档声明的 process-crash durability 确认点。
@@ -32,7 +33,7 @@ MoonCrash 已经从一个参考 WAL 原型，发展为同时覆盖**步骤返回
 - **结果：** 24/24 checks = 8/8 confirmed-flush 边界 + 16/16 适配器级 in-flight；运行中文件峰值 L0=1、L1=1、L2=1，最终 L2=1；`unflushed_put_control.caught=true`。
 - **补充压测：** 32 个确定性 seed × 24 步 = 768 boundary + 1536 in-flight = **2304/2304**；文件峰值 L0=1、L1=2、L2=2。
 - **真实引擎故障探针：** regolith 官方 `FailpointStorage::arm_on(TornWrite, "WAL")` 在第二事务 WAL 写入处触发，`fired=true,error_seen=true`，恢复为 before 的 `alpha=1`，探针通过。
-- **分发：** `QYF795/mooncrash` 已发布到 Mooncakes，可通过 `moon add QYF795/mooncrash@0.4.1` 获取。
+- **分发：** 核心 `moon add QYF795/mooncrash@0.5.0`；真实引擎 adapter 需另加 `moon add QYF795/mooncrash-regolith@0.5.0` / `moon add QYF795/mooncrash-vellum@0.5.0`。核心 `moon.mod` 无 `import`，零第三方依赖已是结构事实。
 
 ### 第 2 周：第二个独立真实引擎与更多负对照
 
@@ -91,12 +92,12 @@ moon run cmd/main --target wasm-gc -- demo
 moon run cmd/main --target wasm-gc -- demo --json
 moon run cmd/main --target wasm-gc -- stress
 moon run examples/quickstart --target wasm-gc
-moon run examples/regolith_demo --target wasm-gc
-moon run examples/regolith_demo --target wasm-gc -- --json
-moon run examples/regolith_stress --target wasm-gc
+moon -C adapters/regolith run examples/regolith_demo --target wasm-gc
+moon -C adapters/regolith run examples/regolith_demo --target wasm-gc -- --json
+moon -C adapters/regolith run examples/regolith_stress --target wasm-gc
 moon run cmd/main --target wasm-gc -- controls
 moon run cmd/main --target wasm-gc -- partial
-moon run examples/vellum_demo --target native
+moon -C adapters/vellum run examples/vellum_demo --target native
 python -m pip install -r tools/requirements.txt
 python tools/validate_schemas.py
 ```

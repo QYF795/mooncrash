@@ -1,4 +1,4 @@
-# MoonCrash v0.4.1 验收记录
+# MoonCrash v0.5.0 验收记录
 
 本文件记录结项候选版本的可复核结果。机器产生的原始文本/JSON 在 [docs/evidence/](evidence/) 中；所有数字均来自实际运行，不使用手填的“预期值”充当证据。
 
@@ -9,8 +9,8 @@
 - 参考引擎：MoonCrash 的 MCR1 reference WAL。
 - 真实引擎 1：pinned `QYF795/regolith@0.5.2`（Mooncakes），只通过公开 API 与 `Storage::Memory`。
 - 真实引擎 2：pinned `Nanaloveyuki/vellum@0.5.1`（Mooncakes），只通过公开 native API 与真实磁盘 page file / WAL。
-- 分发：`QYF795/mooncrash` 已发布 Mooncakes，0.4.1 为本次文档对应版本。
-- 核心库只依赖 MoonBit core；regolith 与 vellum 都是可选 adapter 子包的第三方依赖。vellum adapter 标注 `supported_targets = "native"`。
+- 分发：`QYF795/mooncrash` 核心 module 0.5.0 零第三方依赖；两个独立 module `QYF795/mooncrash-regolith@0.5.0` 与 `QYF795/mooncrash-vellum@0.5.0` 可选安装。仓库 `moon.work` 同时包含这三个 member。
+- 核心 `moon.mod` 没有任何 `import`；regolith 与 vellum 仅出现在各自 adapter module 的依赖里。`moon tree` 对核心显示 `(no dependencies)`；`moon -C adapters/regolith tree` 显示 core + regolith → moonbitlang/x。
 
 ## 2. 全量测试
 
@@ -29,7 +29,7 @@ Total tests: 34, passed: 34, failed: 0. [js]
 Total tests: 36, passed: 36, failed: 0. [native]
 ```
 
-共 **138 次 target-test** 通过（wasm 34 + wasm-gc 34 + js 34 + native 36）。测试分布：
+workspace 根运行 `moon test --target all` 会覆盖三个 module；共 **138 次 target-test** 通过（wasm 34 + wasm-gc 34 + js 34 + native 36）。测试分布：
 
 - `crashfs_test.mbt`（4）：working/durable、文件 sync、目录屏障、rename/remove/recreate、truncate。
 - `wal_test.mbt`（8）：MCR1 round trip、原子 batch、损坏/截断/垃圾尾、安全策略 vs NoSync、torn-tail、边界/调用内计数、保形 shrink、JSON。
@@ -41,7 +41,7 @@ Total tests: 36, passed: 36, failed: 0. [native]
 - `adapters/regolith/adapter_wbtest.mbt`（6）：24/24（8 boundary + 16 adapter-level in-flight）；无 flush 负对照；regolith v2 JSON 与共同 adapter v1 JSON；32 seeds × 24 步的 768 boundary + 1536 in-flight；FailpointStorage TornWrite 探针恢复 before；Stale-expectation AdapterReport 的共享 shrink 8→2 保 `boundary:unexpected`。
 - `adapters/vellum/adapter_wbtest.mbt`（2，仅 native）：真实磁盘文件 + 新 Db reopen 37/37（9 boundary + 28 adapter-level in-flight）；未提交 put 负对照；共同 adapter v1 JSON。
 
-## 3. 内建自检（12 个硬断言）
+## 3. 内建自检（11 个硬断言）
 
 ```bash
 moon run cmd/main --target wasm-gc -- selftest
@@ -60,9 +60,7 @@ moon run cmd/main --target wasm-gc -- selftest
 9. 漏 `sync_dir` 的 rename-publish 负对照被拒；
 10. 错误覆盖 WAL 负对照被拒；
 11. partial-write oracle 接受每次 write 的每个记录字节前缀（7 write calls、221/221）。
-12. regolith 官方 `FailpointStorage::TornWrite` 在 WAL 写时触发、返回错误，恢复为 before `alpha=1`。
-
-任何一项失败，CLI 返回非零退出码。
+任何一项失败，CLI 返回非零退出码。原第 12 项 regolith `FailpointStorage` TornWrite 探针现位于 `QYF795/mooncrash-regolith` 的 `adapter_wbtest.mbt`（仍是通过的核心证据），这是为了让核心 module 不依赖外部引擎。
 
 ## 4. Demo：边界、调用内与负对照
 
@@ -116,9 +114,9 @@ partial-write: 221/221 record byte-prefix cuts recover legally across 7 write ca
 ## 6. 真实引擎 adapter 1：regolith 0.5.2
 
 ```bash
-moon run examples/regolith_demo --target wasm-gc
-moon run examples/regolith_demo --target wasm-gc -- --json
-moon run examples/regolith_demo --target wasm-gc -- --contract-json
+moon -C adapters/regolith run examples/regolith_demo --target wasm-gc
+moon -C adapters/regolith run examples/regolith_demo --target wasm-gc -- --json
+moon -C adapters/regolith run examples/regolith_demo --target wasm-gc -- --contract-json
 ```
 
 实际输出：
@@ -149,7 +147,7 @@ JSON：`mooncrash.regolith.v2`，在 v1 的 engine、storage、durability_contra
 真实引擎的 seeded stress：
 
 ```bash
-moon run examples/regolith_stress --target wasm-gc
+moon -C adapters/regolith run examples/regolith_stress --target wasm-gc
 ```
 
 输出：`regolith stress: 768/768 confirmed boundaries and 1536/1536 in-flight checks passed across 32 campaigns (seed 1..32, 24 steps each), 0 failed`；compaction 文件峰值 `L0=1, L1=2, L2=2`。这 32 个 workload 直接复用 MoonCrash 的确定性 seed 生成器，并逐层转换为 regolith 的 confirmed WriteBatch + flush 事务；每个边界仍从新 MemoryStorage 真实重新打开。
@@ -161,7 +159,7 @@ moon run examples/regolith_stress --target wasm-gc
 ## 7. 真实引擎 adapter 2：vellum 0.5.1（native 真实文件）
 
 ```bash
-moon run examples/vellum_demo --target native
+moon -C adapters/vellum run examples/vellum_demo --target native
 ```
 
 实际输出（[evidence/vellum_demo.txt](evidence/vellum_demo.txt)）：
@@ -196,7 +194,7 @@ moon run examples/quickstart --target wasm-gc
 - GitHub Actions 每个 push：`moon check --target all --deny-warn`、`moon fmt` diff gate、`moon test --target all`、`moon test --target all --release`、`selftest`、`stress`、`quickstart`、`controls`、`partial`、regolith demo/stress、vellum native demo、`tools/validate_schemas.py`（安装 `jsonschema` 后用真正的 Draft202012Validator）。
 - required runner：Ubuntu、Windows 通过。macOS 仅通过单独的 `.github/workflows/macos_optional.yml` 手动 `workflow_dispatch` 运行：2026-12-27 实测多个自动 attempt 在 GitHub macOS 队列 15 分钟后被自动取消，而且 `continue-on-error` 对 cancelled job 并不阻止整个 run 失败；v0.2.0 有一次三平台全成功，v0.1.1 也三平台通过。为免 runner 容量把必过 CI 错误标红，push/PR 不再运行 macOS。
 - `.gitattributes` 固定 LF，降低 Windows `moon fmt` 行尾噪声。
-- 版本、命令和证据：`docs/evidence/versions.txt`、`tests.txt`、`release_tests.txt`、`selftest.txt`、`selftest.json`、`demo.txt`、`demo.json`、`stress.txt`、`stress.json`、`quickstart.txt`、`controls.txt`、`controls.json`、`partial.txt`、`partial.json`、`regolith.txt`、`regolith.json`、`adapter.json`、`regolith_stress.txt`、`vellum_demo.txt`。
+- 版本、命令和证据：`docs/evidence/versions.txt`、`dependency_tree.txt`（核心 `(no dependencies)` 与两个 adapter module 的依赖树）、`tests.txt`、`release_tests.txt`、`selftest.txt`、`selftest.json`、`demo.txt`、`demo.json`、`stress.txt`、`stress.json`、`quickstart.txt`、`controls.txt`、`controls.json`、`partial.txt`、`partial.json`、`regolith.txt`、`regolith.json`、`adapter.json`、`regolith_stress.txt`、`vellum_demo.txt`。
 
 ## 10. 承诺完成度
 
@@ -205,7 +203,7 @@ moon run examples/quickstart --target wasm-gc
 | 第 1 周：真实存储 adapter | regolith 0.5.2 adapter；8 步 24/24 checks + seeded 2304/2304（768 boundary + 1536 in-flight）；真实 compaction；unflushed 控制被抓 |
 | 第 2 周：第二独立引擎 + 更多负对照 | **第二个真实引擎 vellum 0.5.1**（native 真实页面文件 + WAL，37/37）；`SplitBatch`、漏 `sync_dir`、错误覆盖、unflushed/uncommitted put；新控件的 JSON + 保形 shrink |
 | 第 3 周：调用内/部分写语义与保形 shrink | 参考 `CrashFs` in-flight、两个真实 adapter 的适配器级 in-flight、regolith FailpointStorage TornWrite；**逐次 write record 字节前缀 showcase 221/221、Batch 107/107、seed7 748/748**；`failure_signature` 保形 shrink |
-| 第 4 周：稳定 schema、CI、文档、演示 | 正式 JSON Schema bundle（Draft 2020-12）+ 真实 `jsonschema` 校验全部 evidence（7/7，含 adapter.v1）；四后端 34/34/34/36 tests（138 次）；required CI（Ubuntu/Windows）+ 手动 macOS 观察项；Mooncakes 0.4.1 包；结项报告和证据 |
+| 第 4 周：稳定 schema、CI、文档、演示 | 正式 JSON Schema bundle（Draft 2020-12）+ 真实 `jsonschema` 校验全部 evidence（7/7，含 adapter.v1）；四后端 34/34/34/36 tests（138 次）；required CI（Ubuntu/Windows）+ 手动 macOS 观察项；Mooncakes 0.5.0 核心包 + 0.5.0 adapter modules；结项报告和证据 |
 
 更完整的“承诺→验收”解释见 [final-report.md](final-report.md)。
 

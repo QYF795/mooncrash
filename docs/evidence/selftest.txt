@@ -10,5 +10,4 @@ PASS rename publish with sync_dir passes every boundary and in-flight check
 PASS missing-sync_dir negative control is rejected
 PASS wrong-overwrite negative control is rejected
 PASS partial-write oracle accepts every record cut on every write
-PASS regolith FailpointStorage TornWrite recovers to before state
 SELFTEST: PASS
