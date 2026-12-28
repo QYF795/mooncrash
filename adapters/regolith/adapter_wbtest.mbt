@@ -5,9 +5,15 @@ test "regolith adapter: every confirmed flush boundary recovers" {
   assert_eq(report.total_points(), 8)
   assert_eq(report.passed_points(), 8)
   assert_eq(report.failed_points(), 0)
+  assert_eq(report.in_flight_total(), 16)
+  assert_eq(report.in_flight_passed(), 16)
   assert_true(report.failure_free())
   assert_true(report.max_l1_files > 0)
   assert_true(report.max_l2_files > 0)
+  assert_eq(report.to_adapter_report().failure_signature(), None)
+  let shrink = minimize_regolith_workload(@mooncrash.showcase_workload())
+  assert_true(!shrink.reduced)
+  assert_eq(shrink.signature, None)
 }
 
 ///|
@@ -28,7 +34,7 @@ test "regolith adapter: report JSON parses and records compaction coverage" {
     _ => abort("regolith report is not a JSON object")
   }
   match obj.get("schema") {
-    Some(@json.Json::String(value)) => assert_eq(value, "mooncrash.regolith.v1")
+    Some(@json.Json::String(value)) => assert_eq(value, "mooncrash.regolith.v2")
     _ => fail("missing schema")
   }
   match obj.get("passed_points") {
@@ -43,6 +49,20 @@ test "regolith adapter: report JSON parses and records compaction coverage" {
     Some(@json.Json::Array(items)) => assert_eq(items.length(), 8)
     _ => fail("missing points")
   }
+  match obj.get("in_flight_total") {
+    Some(@json.Json::Number(value, ..)) => assert_eq(value, 16.0)
+    _ => fail("missing in_flight_total")
+  }
+  let unified = try! @json.parse(report.to_adapter_report().to_json())
+  match unified {
+    @json.Json::Object(value) =>
+      match value.get("schema") {
+        Some(@json.Json::String(schema)) =>
+          assert_eq(schema, "mooncrash.adapter.v1")
+        _ => fail("missing unified adapter schema")
+      }
+    _ => fail("unified adapter report is not an object")
+  }
 }
 
 ///|
@@ -52,7 +72,19 @@ test "regolith adapter: generated seeded workloads pass confirmed boundaries" {
   assert_eq(stress.boundaries, 768)
   assert_eq(stress.passed, 768)
   assert_eq(stress.failed, 0)
+  assert_eq(stress.in_flight_checks, 1536)
+  assert_eq(stress.in_flight_failed, 0)
   assert_true(stress.max_l0_files > 0)
   assert_true(stress.max_l1_files > 0)
   assert_true(stress.max_l2_files > 0)
+}
+
+///|
+test "regolith failpoint: torn WAL write recovers to before or after" {
+  let probe = regolith_torn_wal_probe()
+  println(probe.to_text())
+  assert_true(probe.fired)
+  assert_true(probe.error_seen)
+  assert_true(probe.passed)
+  assert_eq(probe.actual, [("alpha", "1")])
 }

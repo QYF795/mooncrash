@@ -1,6 +1,11 @@
 ///|
 async fn main {
-  let report = try! @adapter.run_vellum_campaign(@adapter.vellum_workload())
+  let report = @adapter.run_vellum_campaign(@adapter.vellum_workload()) catch {
+    error => {
+      println("vellum adapter error: \{error.message()}")
+      abort("vellum adapter failed")
+    }
+  }
   println(
     "MoonCrash x vellum@0.5.1 (native, real files) - second real engine demo",
   )

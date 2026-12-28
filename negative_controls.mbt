@@ -39,6 +39,57 @@ pub fn NegativeControlReport::failure_free(
 }
 
 ///|
+pub fn NegativeControlReport::failure_signature(
+  self : NegativeControlReport,
+) -> String? {
+  if !self.detected() {
+    return None
+  }
+  match self.first_failure {
+    Some(detail) =>
+      if detail.has_prefix("missing ") {
+        Some("boundary:missing")
+      } else if detail.has_prefix("value mismatch") {
+        Some("boundary:value_mismatch")
+      } else if detail.has_prefix("unexpected ") {
+        Some("boundary:unexpected")
+      } else if detail.has_prefix("in-flight discontinuity") {
+        Some("in_flight:discontinuity")
+      } else {
+        Some("boundary:other")
+      }
+    None => Some("boundary:other")
+  }
+}
+
+///|
+pub fn NegativeControlReport::to_json(self : NegativeControlReport) -> String {
+  let first = match self.first_failure {
+    Some(text) => @json.Json::string(text)
+    None => @json.Json::null()
+  }
+  let signature = match self.failure_signature() {
+    Some(text) => @json.Json::string(text)
+    None => @json.Json::null()
+  }
+  @json.Json::object({
+    "schema": @json.Json::string("mooncrash.negative_control.v1"),
+    "name": @json.Json::string(self.name),
+    "boundary_total": @json.Json::number(self.boundary_total.to_double()),
+    "boundary_passed": @json.Json::number(self.boundary_passed.to_double()),
+    "boundary_failed": @json.Json::number(self.boundary_failed.to_double()),
+    "in_flight_total": @json.Json::number(self.in_flight_total.to_double()),
+    "in_flight_passed": @json.Json::number(self.in_flight_passed.to_double()),
+    "in_flight_failed": @json.Json::number(self.in_flight_failed.to_double()),
+    "total_checks": @json.Json::number(self.total_checks().to_double()),
+    "passed_checks": @json.Json::number(self.passed_checks().to_double()),
+    "detected": @json.Json::boolean(self.detected()),
+    "failure_signature": signature,
+    "first_failure": first,
+  }).stringify(indent=2)
+}
+
+///|
 pub fn NegativeControlReport::to_text(self : NegativeControlReport) -> String {
   let first = match self.first_failure {
     Some(text) => text
@@ -230,6 +281,109 @@ pub fn wrong_overwrite_control(
 }
 
 ///|
+/// Shrink a workload while keeping the same failure signature of the
+/// missing-sync_dir rename-publish control. This is the same greedy
+/// 1-minimal loop as `minimize_workload`, but for this standalone control.
+pub fn minimize_rename_publish_control(
+  steps : Array[Step],
+  policy : RenamePolicy,
+) -> ShrinkResult raise FsError {
+  let original = steps.length()
+  let mut current = steps.copy()
+  let mut trials = 0
+  let target = rename_publish_control(current, policy).failure_signature()
+  if target is None {
+    return {
+      original_steps: original,
+      minimal_steps: original,
+      trials: 0,
+      reduced: false,
+      steps: current,
+      signature: target,
+    }
+  }
+  let mut changed = true
+  while changed {
+    changed = false
+    let mut i = 0
+    while i < current.length() {
+      let candidate : Array[Step] = []
+      for j = 0; j < current.length(); j = j + 1 {
+        if j != i {
+          candidate.push(current[j])
+        }
+      }
+      trials = trials + 1
+      if rename_publish_control(candidate, policy).failure_signature() == target {
+        current = candidate
+        changed = true
+      } else {
+        i = i + 1
+      }
+    }
+  }
+  {
+    original_steps: original,
+    minimal_steps: current.length(),
+    trials,
+    reduced: current.length() < original,
+    steps: current,
+    signature: target,
+  }
+}
+
+///|
+/// Signature-preserving shrink for the wrong-overwrite control. It shrinks
+/// the positive-step workload but, like every 1-minimal method, does not
+/// promise the global shortest sequence.
+pub fn minimize_wrong_overwrite_control(
+  steps : Array[Step],
+) -> ShrinkResult raise FsError {
+  let original = steps.length()
+  let mut current = steps.copy()
+  let mut trials = 0
+  let target = wrong_overwrite_control(current).failure_signature()
+  if target is None {
+    return {
+      original_steps: original,
+      minimal_steps: original,
+      trials: 0,
+      reduced: false,
+      steps: current,
+      signature: target,
+    }
+  }
+  let mut changed = true
+  while changed {
+    changed = false
+    let mut i = 0
+    while i < current.length() {
+      let candidate : Array[Step] = []
+      for j = 0; j < current.length(); j = j + 1 {
+        if j != i {
+          candidate.push(current[j])
+        }
+      }
+      trials = trials + 1
+      if wrong_overwrite_control(candidate).failure_signature() == target {
+        current = candidate
+        changed = true
+      } else {
+        i = i + 1
+      }
+    }
+  }
+  {
+    original_steps: original,
+    minimal_steps: current.length(),
+    trials,
+    reduced: current.length() < original,
+    steps: current,
+    signature: target,
+  }
+}
+
+///|
 /// Partial-write oracle for every write call of a safe reference campaign.
 /// For each newly appended record we feed scan_wal every byte prefix of that
 /// record on top of the previous valid WAL, not just prefixes of one final
@@ -252,6 +406,23 @@ pub fn PartialWriteReport::failure_free(self : PartialWriteReport) -> Bool {
 ///|
 pub fn PartialWriteReport::summary(self : PartialWriteReport) -> String {
   "partial-write: \{self.accepted}/\{self.cuts_checked} record byte-prefix cuts recover legally across \{self.write_points} write calls, \{self.rejected} rejected"
+}
+
+///|
+pub fn PartialWriteReport::to_json(self : PartialWriteReport) -> String {
+  let bad = match self.first_bad_cut {
+    Some(cut) => @json.Json::number(cut.to_double())
+    None => @json.Json::null()
+  }
+  @json.Json::object({
+    "schema": @json.Json::string("mooncrash.partial_write.v1"),
+    "write_points": @json.Json::number(self.write_points.to_double()),
+    "cuts_checked": @json.Json::number(self.cuts_checked.to_double()),
+    "accepted": @json.Json::number(self.accepted.to_double()),
+    "rejected": @json.Json::number(self.rejected.to_double()),
+    "failure_free": @json.Json::boolean(self.failure_free()),
+    "first_bad_cut": bad,
+  }).stringify(indent=2)
 }
 
 ///|

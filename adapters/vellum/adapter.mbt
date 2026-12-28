@@ -8,6 +8,13 @@ pub(all) suberror AdapterError {
 }
 
 ///|
+pub fn AdapterError::message(self : AdapterError) -> String {
+  match self {
+    Database(text) | Io(text) | Decode(text) => text
+  }
+}
+
+///|
 fn db_error_text(error : @engine.DbError) -> String {
   error.to_string()
 }
@@ -23,7 +30,13 @@ pub(all) struct VellumAdapter {
 
 ///|
 async fn new_temp_path() -> (String, String) raise AdapterError {
-  let dir = @fs.tmpdir(prefix="mooncrash-vellum") catch {
+  let cwd = match @env.current_dir() {
+    Some(path) => path
+    None => "."
+  }
+  let suffix = @env.now().to_string() + "-" + @random.int64().to_string()
+  let dir = "\{cwd}/_build/mooncrash-vellum-\{suffix}"
+  @fs.mkdir(dir) catch {
     error => raise AdapterError::Io(error.to_string())
   }
   (dir, "\{dir}/mooncrash.vellum")
@@ -76,12 +89,10 @@ async fn write_bytes(path : String, bytes : Bytes) -> Unit raise AdapterError {
 }
 
 ///|
-/// Materialise an image into a fresh directory. The following `observe`
-/// opens that directory with the real engine; recovery never reuses a live Db.
-pub async fn VellumAdapter::from_image(
+async fn write_image_entries(
+  path : String,
   image : Array[(String, Bytes)],
-) -> VellumAdapter raise AdapterError {
-  let (dir, path) = new_temp_path()
+) -> Unit raise AdapterError {
   for entry in image {
     let (name, bytes) = entry
     if name == "main" {
@@ -92,7 +103,42 @@ pub async fn VellumAdapter::from_image(
       raise AdapterError::Decode("unknown vellum snapshot file: \{name}")
     }
   }
+}
+
+///|
+async fn remove_if_exists(path : String) -> Unit raise AdapterError {
+  let exists = @fs.exists(path) catch {
+    error => raise AdapterError::Io(error.to_string())
+  }
+  if exists {
+    @fs.remove(path) catch {
+      error => raise AdapterError::Io(error.to_string())
+    }
+  }
+}
+
+///|
+/// Materialise an image into a fresh directory. The following `observe`
+/// opens that directory with the real engine; recovery never reuses a live Db.
+pub async fn VellumAdapter::from_image(
+  image : Array[(String, Bytes)],
+) -> VellumAdapter raise AdapterError {
+  let (dir, path) = new_temp_path()
+  write_image_entries(path, image)
   { dir, path, }
+}
+
+///|
+/// Reuse an existing scratch directory: clear both known files, then write
+/// the given image. This avoids creating dozens of temporary directories
+/// while still reopening a brand-new Db for every boundary.
+pub async fn VellumAdapter::load_image(
+  self : VellumAdapter,
+  image : Array[(String, Bytes)],
+) -> Unit raise AdapterError {
+  remove_if_exists(self.path)
+  remove_if_exists(self.path + ".wal")
+  write_image_entries(self.path, image)
 }
 
 ///|
@@ -217,15 +263,16 @@ pub async fn VellumAdapter::observe(
 pub async fn VellumAdapter::apply_step(
   self : VellumAdapter,
   step : @mooncrash.Step,
-) -> Unit raise AdapterError {
+) -> Array[Array[(String, Bytes)]] raise AdapterError {
   let ops : Array[@mooncrash.WalOp] = match step {
     @mooncrash.Step::Put(key, value) => [@mooncrash.WalOp::Set(key, value)]
     @mooncrash.Step::Delete(key) => [@mooncrash.WalOp::Remove(key)]
     @mooncrash.Step::Batch(ops) => ops
     @mooncrash.Step::Flush => []
   }
+  let images : Array[Array[(String, Bytes)]] = []
   if ops.is_empty() {
-    return
+    return images
   }
   let db = @engine.open(self.path) catch {
     error => raise AdapterError::Database(db_error_text(error))
@@ -233,6 +280,7 @@ pub async fn VellumAdapter::apply_step(
   let txn = db.begin() catch {
     error => raise AdapterError::Database(db_error_text(error))
   }
+  images.push(self.snapshot())
   for op in ops {
     match op {
       @mooncrash.WalOp::Set(key, value) =>
@@ -247,12 +295,16 @@ pub async fn VellumAdapter::apply_step(
         )
     }
   }
+  images.push(self.snapshot())
   txn.commit() catch {
     error => raise AdapterError::Database(db_error_text(error))
   }
+  images.push(self.snapshot())
   db.close() catch {
     error => raise AdapterError::Database(db_error_text(error))
   }
+  images.push(self.snapshot())
+  images
 }
 
 ///|
@@ -267,6 +319,7 @@ pub(all) struct VellumPoint {
 ///|
 pub(all) struct VellumReport {
   points : Array[VellumPoint]
+  in_flight : Array[@mooncrash.InFlightPoint]
   max_main_bytes : Int32
   final_main_bytes : Int32
   max_files : Int32
@@ -295,12 +348,66 @@ pub fn VellumReport::failed_points(self : VellumReport) -> Int32 {
 
 ///|
 pub fn VellumReport::failure_free(self : VellumReport) -> Bool {
-  self.failed_points() == 0
+  self.failed_points() == 0 && self.in_flight_failed() == 0
+}
+
+///|
+pub fn VellumReport::in_flight_total(self : VellumReport) -> Int32 {
+  self.in_flight.length()
+}
+
+///|
+pub fn VellumReport::in_flight_passed(self : VellumReport) -> Int32 {
+  let mut n = 0
+  for point in self.in_flight {
+    if point.passed {
+      n = n + 1
+    }
+  }
+  n
+}
+
+///|
+pub fn VellumReport::in_flight_failed(self : VellumReport) -> Int32 {
+  self.in_flight_total() - self.in_flight_passed()
+}
+
+///|
+pub fn VellumReport::total_checks(self : VellumReport) -> Int32 {
+  self.total_points() + self.in_flight_total()
+}
+
+///|
+pub fn VellumReport::passed_checks(self : VellumReport) -> Int32 {
+  self.passed_points() + self.in_flight_passed()
+}
+
+///|
+pub fn VellumReport::to_adapter_report(
+  self : VellumReport,
+) -> @mooncrash.AdapterReport {
+  let points : Array[@mooncrash.CrashPoint] = []
+  for point in self.points {
+    points.push({
+      step: point.step,
+      passed: point.passed,
+      detail: point.detail,
+      expected: point.expected,
+      actual: point.actual,
+    })
+  }
+  {
+    engine: "vellum@0.5.1 (native)",
+    boundary_label: "confirmed transaction boundaries",
+    total_steps: self.total_points() - 1,
+    points,
+    in_flight: self.in_flight,
+  }
 }
 
 ///|
 pub fn VellumReport::to_text(self : VellumReport) -> String {
-  let mut out = "vellum@0.5.1 (native): \{self.passed_points()}/\{self.total_points()} confirmed transaction boundaries passed, \{self.failed_points()} failed\n"
+  let mut out = "vellum@0.5.1 (native): \{self.passed_checks()}/\{self.total_checks()} checks passed (\{self.passed_points()}/\{self.total_points()} confirmed transaction boundaries + \{self.in_flight_passed()}/\{self.in_flight_total()} in-flight), \{self.failed_points() + self.in_flight_failed()} failed\n"
   out = out +
     "  real disk files: max \{self.max_files} files, main peak=\{self.max_main_bytes} bytes, final main=\{self.final_main_bytes} bytes"
   for point in self.points {
@@ -310,6 +417,16 @@ pub fn VellumReport::to_text(self : VellumReport) -> String {
         Some(detail) => out = out + detail
         None => out = out + "state differs"
       }
+    }
+  }
+  for point in self.in_flight {
+    if !point.passed {
+      let detail = match point.detail {
+        Some(text) => text
+        None => "in-flight mismatch"
+      }
+      out = out +
+        "\n  FAIL in-flight step \{point.step} op \{point.operation}: \{detail}"
     }
   }
   out
@@ -340,15 +457,13 @@ fn ops_of_step(step : @mooncrash.Step) -> Array[@mooncrash.WalOp] {
 
 ///|
 async fn check_vellum_boundary(
+  scratch : VellumAdapter,
   step : Int32,
   expected : Array[(String, String)],
   image : Array[(String, Bytes)],
 ) -> VellumPoint raise AdapterError {
-  let recovered = VellumAdapter::from_image(image)
-  let actual = recovered.observe()
-  @fs.remove(recovered.dir, recursive=true) catch {
-    _ => ()
-  }
+  scratch.load_image(image)
+  let actual = scratch.observe()
   let difference = first_difference(expected, actual)
   let expected_copy : Array[(String, String)] = expected.copy()
   {
@@ -369,16 +484,32 @@ pub async fn run_vellum_campaign(
   steps : Array[@mooncrash.Step],
 ) -> VellumReport raise AdapterError {
   let adapter = VellumAdapter::new()
+  let scratch = VellumAdapter::new()
   let expected : Array[(String, String)] = []
   let points : Array[VellumPoint] = []
+  let in_flight : Array[@mooncrash.InFlightPoint] = []
   let mut max_main = 0
   let mut max_files = 0
   let initial_image = adapter.snapshot()
-  points.push(check_vellum_boundary(0, expected, initial_image))
+  points.push(check_vellum_boundary(scratch, 0, expected, initial_image))
   for i = 0; i < steps.length(); i = i + 1 {
     let step = steps[i]
+    let before = expected.copy()
     apply_ops_expected(expected, ops_of_step(step))
-    adapter.apply_step(step)
+    let images = adapter.apply_step(step)
+    for j = 0; j < images.length(); j = j + 1 {
+      scratch.load_image(images[j])
+      let actual = scratch.observe()
+      in_flight.push(
+        @mooncrash.make_in_flight_observation(
+          i + 1,
+          j + 1,
+          before,
+          expected,
+          actual,
+        ),
+      )
+    }
     let image = adapter.snapshot()
     for entry in image {
       if entry.0 == "main" && entry.1.length() > max_main {
@@ -388,7 +519,7 @@ pub async fn run_vellum_campaign(
     if image.length() > max_files {
       max_files = image.length()
     }
-    points.push(check_vellum_boundary(i + 1, expected, image))
+    points.push(check_vellum_boundary(scratch, i + 1, expected, image))
   }
   let last_image = adapter.snapshot()
   let mut final_main = 0
@@ -400,7 +531,69 @@ pub async fn run_vellum_campaign(
   @fs.remove(adapter.dir, recursive=true) catch {
     _ => ()
   }
-  { points, max_main_bytes: max_main, final_main_bytes: final_main, max_files, }
+  @fs.remove(scratch.dir, recursive=true) catch {
+    _ => ()
+  }
+  {
+    points,
+    in_flight,
+    max_main_bytes: max_main,
+    final_main_bytes: final_main,
+    max_files,
+  }
+}
+
+///|
+/// Signature-preserving greedy shrink for the async native vellum adapter.
+/// Safe workloads return unchanged with signature=None.
+pub async fn minimize_vellum_workload(
+  steps : Array[@mooncrash.Step],
+) -> @mooncrash.ShrinkResult raise AdapterError {
+  let original = steps.length()
+  let mut current = steps.copy()
+  let mut trials = 0
+  let target = run_vellum_campaign(current)
+    .to_adapter_report()
+    .failure_signature()
+  if target is None {
+    return {
+      original_steps: original,
+      minimal_steps: original,
+      trials: 0,
+      reduced: false,
+      steps: current,
+      signature: target,
+    }
+  }
+  let mut changed = true
+  while changed {
+    changed = false
+    let mut i = 0
+    while i < current.length() {
+      let candidate : Array[@mooncrash.Step] = []
+      for j = 0; j < current.length(); j = j + 1 {
+        if j != i {
+          candidate.push(current[j])
+        }
+      }
+      trials = trials + 1
+      if run_vellum_campaign(candidate).to_adapter_report().failure_signature() ==
+        target {
+        current = candidate
+        changed = true
+      } else {
+        i = i + 1
+      }
+    }
+  }
+  {
+    original_steps: original,
+    minimal_steps: current.length(),
+    trials,
+    reduced: current.length() < original,
+    steps: current,
+    signature: target,
+  }
 }
 
 ///|

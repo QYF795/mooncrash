@@ -1,5 +1,6 @@
 import {
   "QYF795/mooncrash",
+  "QYF795/mooncrash/adapters/regolith",
   "moonbitlang/core/env",
 }
 

@@ -170,6 +170,59 @@ fn make_in_flight_point(
 }
 
 ///|
+/// Public constructor for adapters that have their own campaign runner but
+/// want to reuse the same before/after in-flight classification as the
+/// reference WAL.
+pub fn make_in_flight_observation(
+  step : Int32,
+  operation : Int32,
+  before : Array[(String, String)],
+  after : Array[(String, String)],
+  actual : Array[(String, String)],
+) -> InFlightPoint {
+  make_in_flight_point(step, operation, before, after, actual)
+}
+
+///|
+/// Classify failure evidence without depending on the engine-specific wrapper.
+/// Both reference Campaigns and AdapterReports use this exact classifier.
+pub fn failure_signature_of_checks(
+  points : Array[CrashPoint],
+  in_flight : Array[InFlightPoint],
+) -> String? {
+  let mut first_detail : String? = None
+  let mut has_boundary_failure = false
+  for point in points {
+    if !point.passed && !has_boundary_failure {
+      has_boundary_failure = true
+      first_detail = point.detail
+    }
+  }
+  if has_boundary_failure {
+    match first_detail {
+      Some(detail) =>
+        if detail.has_prefix("missing ") {
+          Some("boundary:missing")
+        } else if detail.has_prefix("value mismatch") {
+          Some("boundary:value_mismatch")
+        } else if detail.has_prefix("unexpected ") {
+          Some("boundary:unexpected")
+        } else {
+          Some("boundary:other")
+        }
+      None => Some("boundary:other")
+    }
+  } else {
+    for point in in_flight {
+      if !point.passed {
+        return Some("in_flight:discontinuity")
+      }
+    }
+    None
+  }
+}
+
+///|
 /// Run a workload while treating every returned step as acknowledged, and
 /// check recovery at every step boundary. `NoSync` is a deliberate negative
 /// control: acknowledged writes can still be lost because they were never
@@ -223,27 +276,7 @@ pub fn run_campaign(
 /// The exact key/value in a detail message is intentionally not part of the
 /// signature: shrinking is allowed to change which value proves the same bug.
 pub fn failure_signature(campaign : Campaign) -> String? {
-  match campaign.first_failure() {
-    Some(point) =>
-      match point.detail {
-        Some(detail) =>
-          if detail.has_prefix("missing ") {
-            Some("boundary:missing")
-          } else if detail.has_prefix("value mismatch") {
-            Some("boundary:value_mismatch")
-          } else if detail.has_prefix("unexpected ") {
-            Some("boundary:unexpected")
-          } else {
-            Some("boundary:other")
-          }
-        None => Some("boundary:other")
-      }
-    None =>
-      match campaign.first_in_flight_failure() {
-        Some(_) => Some("in_flight:discontinuity")
-        None => None
-      }
-  }
+  failure_signature_of_checks(campaign.points, campaign.in_flight)
 }
 
 ///|

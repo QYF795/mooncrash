@@ -101,6 +101,18 @@ pub fn RegolithAdapter::commit(
   self : RegolithAdapter,
   ops : Array[RegolithOp],
 ) -> Unit raise AdapterError {
+  ignore(self.commit_recording(ops))
+}
+
+///|
+/// Apply a step while recording adapter-level in-flight snapshots at the
+/// public subcall boundaries inside the adapter step: after `Db::write` and
+/// after `Db::flush`. This is deeper than a post-step boundary but does not
+/// instrument every individual storage write inside those engine calls.
+pub fn RegolithAdapter::commit_recording(
+  self : RegolithAdapter,
+  ops : Array[RegolithOp],
+) -> Array[Array[(String, Bytes)]] raise AdapterError {
   let mut batch = @engine.WriteBatch::new()
   for op in ops {
     match op {
@@ -109,12 +121,16 @@ pub fn RegolithAdapter::commit(
       Delete(key) => batch = batch.delete(@utf8.encode(key))
     }
   }
-  try {
-    @engine.Db::write(self.db, batch)
-    @engine.Db::flush(self.db)
-  } catch {
+  @engine.Db::write(self.db, batch) catch {
     error => raise AdapterError::Database(db_error_text(error))
   }
+  let images : Array[Array[(String, Bytes)]] = []
+  images.push(self.snapshot())
+  @engine.Db::flush(self.db) catch {
+    error => raise AdapterError::Database(db_error_text(error))
+  }
+  images.push(self.snapshot())
+  images
 }
 
 ///|
@@ -235,6 +251,7 @@ pub(all) struct RegolithPoint {
 ///|
 pub(all) struct RegolithReport {
   points : Array[RegolithPoint]
+  in_flight : Array[@mooncrash.InFlightPoint]
   l0_files : Int32
   l1_files : Int32
   l2_files : Int32
@@ -266,12 +283,66 @@ pub fn RegolithReport::failed_points(self : RegolithReport) -> Int32 {
 
 ///|
 pub fn RegolithReport::failure_free(self : RegolithReport) -> Bool {
-  self.failed_points() == 0
+  self.failed_points() == 0 && self.in_flight_failed() == 0
+}
+
+///|
+pub fn RegolithReport::in_flight_total(self : RegolithReport) -> Int32 {
+  self.in_flight.length()
+}
+
+///|
+pub fn RegolithReport::in_flight_passed(self : RegolithReport) -> Int32 {
+  let mut n = 0
+  for point in self.in_flight {
+    if point.passed {
+      n = n + 1
+    }
+  }
+  n
+}
+
+///|
+pub fn RegolithReport::in_flight_failed(self : RegolithReport) -> Int32 {
+  self.in_flight_total() - self.in_flight_passed()
+}
+
+///|
+pub fn RegolithReport::total_checks(self : RegolithReport) -> Int32 {
+  self.total_points() + self.in_flight_total()
+}
+
+///|
+pub fn RegolithReport::passed_checks(self : RegolithReport) -> Int32 {
+  self.passed_points() + self.in_flight_passed()
+}
+
+///|
+pub fn RegolithReport::to_adapter_report(
+  self : RegolithReport,
+) -> @mooncrash.AdapterReport {
+  let points : Array[@mooncrash.CrashPoint] = []
+  for point in self.points {
+    points.push({
+      step: point.step,
+      passed: point.passed,
+      detail: point.detail,
+      expected: point.expected,
+      actual: point.actual,
+    })
+  }
+  {
+    engine: "regolith@0.5.2 (Storage::Memory)",
+    boundary_label: "confirmed flush boundaries",
+    total_steps: self.total_points() - 1,
+    points,
+    in_flight: self.in_flight,
+  }
 }
 
 ///|
 pub fn RegolithReport::to_text(self : RegolithReport) -> String {
-  let mut out = "regolith@0.5.2: \{self.passed_points()}/\{self.total_points()} confirmed flush boundaries passed, \{self.failed_points()} failed\n  file peaks during run: L0=\{self.max_l0_files}, L1=\{self.max_l1_files}, L2=\{self.max_l2_files}; final L0=\{self.l0_files}, L1=\{self.l1_files}, L2=\{self.l2_files}"
+  let mut out = "regolith@0.5.2: \{self.passed_checks()}/\{self.total_checks()} checks passed (\{self.passed_points()}/\{self.total_points()} confirmed flush boundaries + \{self.in_flight_passed()}/\{self.in_flight_total()} in-flight), \{self.failed_points() + self.in_flight_failed()} failed\n  file peaks during run: L0=\{self.max_l0_files}, L1=\{self.max_l1_files}, L2=\{self.max_l2_files}; final L0=\{self.l0_files}, L1=\{self.l1_files}, L2=\{self.l2_files}"
   for point in self.points {
     if !point.passed {
       let detail = match point.detail {
@@ -279,6 +350,16 @@ pub fn RegolithReport::to_text(self : RegolithReport) -> String {
         None => "unknown mismatch"
       }
       out = out + "\n  FAIL step \{point.step}: \{detail}"
+    }
+  }
+  for point in self.in_flight {
+    if !point.passed {
+      let detail = match point.detail {
+        Some(text) => text
+        None => "in-flight mismatch"
+      }
+      out = out +
+        "\n  FAIL in-flight step \{point.step} op \{point.operation}: \{detail}"
     }
   }
   out
@@ -317,8 +398,26 @@ pub fn RegolithReport::to_json(self : RegolithReport) -> String {
       }),
     )
   }
+  let in_flight_points : Array[@json.Json] = []
+  for point in self.in_flight {
+    let detail = match point.detail {
+      Some(text) => @json.Json::string(text)
+      None => @json.Json::null()
+    }
+    in_flight_points.push(
+      @json.Json::object({
+        "step": @json.Json::number(point.step.to_double()),
+        "operation": @json.Json::number(point.operation.to_double()),
+        "passed": @json.Json::boolean(point.passed),
+        "detail": detail,
+        "expected_before": regolith_state_json(point.expected_before),
+        "expected_after": regolith_state_json(point.expected_after),
+        "actual": regolith_state_json(point.actual),
+      }),
+    )
+  }
   @json.Json::object({
-    "schema": @json.Json::string("mooncrash.regolith.v1"),
+    "schema": @json.Json::string("mooncrash.regolith.v2"),
     "engine": @json.Json::string("regolith@0.5.2"),
     "storage": @json.Json::string("Storage::Memory"),
     "durability_contract": @json.Json::string(
@@ -327,6 +426,11 @@ pub fn RegolithReport::to_json(self : RegolithReport) -> String {
     "total_points": @json.Json::number(self.total_points().to_double()),
     "passed_points": @json.Json::number(self.passed_points().to_double()),
     "failed_points": @json.Json::number(self.failed_points().to_double()),
+    "in_flight_total": @json.Json::number(self.in_flight_total().to_double()),
+    "in_flight_passed": @json.Json::number(self.in_flight_passed().to_double()),
+    "in_flight_failed": @json.Json::number(self.in_flight_failed().to_double()),
+    "total_checks": @json.Json::number(self.total_checks().to_double()),
+    "passed_checks": @json.Json::number(self.passed_checks().to_double()),
     "failure_free": @json.Json::boolean(self.failure_free()),
     "max_l0_files": @json.Json::number(self.max_l0_files.to_double()),
     "max_l1_files": @json.Json::number(self.max_l1_files.to_double()),
@@ -337,6 +441,7 @@ pub fn RegolithReport::to_json(self : RegolithReport) -> String {
       "l2": @json.Json::number(self.l2_files.to_double()),
     }),
     "points": @json.Json::array(points),
+    "in_flight_points": @json.Json::array(in_flight_points),
   }).stringify(indent=2)
 }
 
@@ -417,6 +522,7 @@ pub fn run_regolith_campaign(
   let adapter = RegolithAdapter::memory()
   let expected : Array[(String, String)] = []
   let points : Array[RegolithPoint] = []
+  let in_flight : Array[@mooncrash.InFlightPoint] = []
   let mut max_l0 = 0
   let mut max_l1 = 0
   let mut max_l2 = 0
@@ -424,13 +530,27 @@ pub fn run_regolith_campaign(
   let mut final_l1 = 0
   let mut final_l2 = 0
   for i = 0; i < steps.length(); i = i + 1 {
+    let before = expected.copy()
     for op in steps[i] {
       match op {
         Put(key, value) => state_put(expected, key, value)
         Delete(key) => state_delete(expected, key)
       }
     }
-    adapter.commit(steps[i])
+    let images = adapter.commit_recording(steps[i])
+    for j = 0; j < images.length(); j = j + 1 {
+      let recovered = RegolithAdapter::from_image(images[j])
+      let actual = recovered.observe()
+      in_flight.push(
+        @mooncrash.make_in_flight_observation(
+          i + 1,
+          j + 1,
+          before,
+          expected,
+          actual,
+        ),
+      )
+    }
     let image = adapter.snapshot()
     let recovered = RegolithAdapter::from_image(image)
     let actual = recovered.observe()
@@ -458,6 +578,7 @@ pub fn run_regolith_campaign(
   }
   {
     points,
+    in_flight,
     l0_files: final_l0,
     l1_files: final_l1,
     l2_files: final_l2,
@@ -468,11 +589,79 @@ pub fn run_regolith_campaign(
 }
 
 ///|
+/// Run the real regolith adapter on the common Step workload shape.
+pub fn run_regolith_steps(
+  steps : Array[@mooncrash.Step],
+) -> RegolithReport raise AdapterError {
+  let ops_steps : Array[Array[RegolithOp]] = []
+  for step in steps {
+    ops_steps.push(regolith_ops_of_step(step))
+  }
+  run_regolith_campaign(ops_steps)
+}
+
+///|
+/// Signature-preserving greedy shrink for the real regolith adapter using the
+/// common AdapterReport failure signature. Safe workloads return unchanged
+/// with signature=None.
+pub fn minimize_regolith_workload(
+  steps : Array[@mooncrash.Step],
+) -> @mooncrash.ShrinkResult raise AdapterError {
+  let original = steps.length()
+  let mut current = steps.copy()
+  let mut trials = 0
+  let target = run_regolith_steps(current)
+    .to_adapter_report()
+    .failure_signature()
+  if target is None {
+    return {
+      original_steps: original,
+      minimal_steps: original,
+      trials: 0,
+      reduced: false,
+      steps: current,
+      signature: target,
+    }
+  }
+  let mut changed = true
+  while changed {
+    changed = false
+    let mut i = 0
+    while i < current.length() {
+      let candidate : Array[@mooncrash.Step] = []
+      for j = 0; j < current.length(); j = j + 1 {
+        if j != i {
+          candidate.push(current[j])
+        }
+      }
+      trials = trials + 1
+      if run_regolith_steps(candidate).to_adapter_report().failure_signature() ==
+        target {
+        current = candidate
+        changed = true
+      } else {
+        i = i + 1
+      }
+    }
+  }
+  {
+    original_steps: original,
+    minimal_steps: current.length(),
+    trials,
+    reduced: current.length() < original,
+    steps: current,
+    signature: target,
+  }
+}
+
+///|
 pub(all) struct RegolithStress {
   campaigns : Int32
   boundaries : Int32
   passed : Int32
   failed : Int32
+  in_flight_checks : Int32
+  in_flight_failed : Int32
   max_l0_files : Int32
   max_l1_files : Int32
   max_l2_files : Int32
@@ -482,7 +671,7 @@ pub(all) struct RegolithStress {
 
 ///|
 pub fn RegolithStress::to_text(self : RegolithStress) -> String {
-  "regolith stress: \{self.passed}/\{self.boundaries} confirmed boundaries passed across \{self.campaigns} campaigns (seed \{self.seed}..\{self.seed + self.campaigns - 1}, \{self.steps_per_seed} steps each), \{self.failed} failed\n  compaction peaks: L0=\{self.max_l0_files}, L1=\{self.max_l1_files}, L2=\{self.max_l2_files}"
+  "regolith stress: \{self.passed}/\{self.boundaries} confirmed boundaries and \{self.in_flight_checks - self.in_flight_failed}/\{self.in_flight_checks} in-flight checks passed across \{self.campaigns} campaigns (seed \{self.seed}..\{self.seed + self.campaigns - 1}, \{self.steps_per_seed} steps each), \{self.failed + self.in_flight_failed} failed\n  compaction peaks: L0=\{self.max_l0_files}, L1=\{self.max_l1_files}, L2=\{self.max_l2_files}"
 }
 
 ///|
@@ -496,6 +685,8 @@ pub fn run_regolith_stress(
   let mut boundaries = 0
   let mut passed = 0
   let mut failed = 0
+  let mut in_flight_checks = 0
+  let mut in_flight_failed = 0
   let mut max_l0 = 0
   let mut max_l1 = 0
   let mut max_l2 = 0
@@ -506,6 +697,8 @@ pub fn run_regolith_stress(
     boundaries = boundaries + report.total_points()
     passed = passed + report.passed_points()
     failed = failed + report.failed_points()
+    in_flight_checks = in_flight_checks + report.in_flight_total()
+    in_flight_failed = in_flight_failed + report.in_flight_failed()
     if report.max_l0_files > max_l0 {
       max_l0 = report.max_l0_files
     }
@@ -521,6 +714,8 @@ pub fn run_regolith_stress(
     boundaries,
     passed,
     failed,
+    in_flight_checks,
+    in_flight_failed,
     max_l0_files: max_l0,
     max_l1_files: max_l1,
     max_l2_files: max_l2,
