@@ -85,7 +85,7 @@ MoonCrash 因此不做另一个通用 WAL/KV，而是做 **oracle 与故障边�
 | 真实引擎 adapter | 完成（首个） | regolith 0.5.2 on `Storage::Memory`：8/8 confirmed-flush 边界；触发 L0/L1/L2；无 flush 负对照被抓 |
 | 真实引擎 seeded stress | 完成 | regolith 生成式 32 seeds × 24 步：768/768 confirmed-flush 边界通过；文件峰值 L0=1、L1=2、L2=2 |
 | 机器可读报告 | 完成 | campaign v2、shrink v2、stress v3、selftest v2、demo v2、regolith v1，均用 core `@json.parse` 或独立 JSON parser 验证 |
-| 回归网 | 完成 | 25 个测试 × wasm/wasm-gc/js/native 全过（100 次 target-test）；CI 必过项为 Ubuntu/Windows；macOS 为最佳努力观察项（runner 容量不足时会被 GitHub 在 15 分钟后取消排队） |
+| 回归网 | 完成 | 25 个测试 × wasm/wasm-gc/js/native 全过（100 次 target-test）；CI 必过项为 Ubuntu/Windows；macOS 仅在手动 `workflow_dispatch` 运行（hosted runner 容量不足时会排队 15 分钟后取消） |
 | 其他真实引擎 / in-flight adapter | 下一阶段 | 当前真实 adapter 只验证 regolith 的 confirmed-flush 边界；未声称覆盖其 `flush` 内部所有存储写 |
 
 数字和运行命令见 [docs/acceptance.md](docs/acceptance.md) 与 [docs/evidence/](docs/evidence/)。
@@ -146,7 +146,7 @@ optional:  RegolithAdapter
 | 第 1 周接真实存储 adapter | 已接 regolith 0.5.2；8/8 confirmed-flush；L0/L1/L2 均达到；不改引擎逻辑 |
 | 第 2 周第二个独立引擎 / 对抗 adapter | 独立参考 WAL + 真实 regolith 两个实现族；新增 `SplitBatch` 与 `unflushed put` 负对照 |
 | 第 3 周调用内/部分写语义 + 保形 shrink | 每步所有 fs mutation 的 in-flight 镜像；边界/调用内双 oracle；`failure_signature` 保形缩小 |
-| 第 4 周稳定 schema、CI、文档和演示 | 六个 JSON schema 由 core parser 验证；required CI（Ubuntu/Windows）+ 可选 macOS；结项报告和证据快照 |
+| 第 4 周稳定 schema、CI、文档和演示 | 六个 JSON schema 由 core parser 验证；required CI（Ubuntu/Windows）+ 手动 macOS 观察项；结项报告和证据快照 |
 
 完整结项记录：[docs/final-report.md](docs/final-report.md)。原初审文案作为历史留档：[docs/initial-review.md](docs/initial-review.md)。
 

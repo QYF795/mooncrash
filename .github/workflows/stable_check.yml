@@ -22,9 +22,9 @@ jobs:
             experimental: true
     runs-on: ${{ matrix.os }}
     # GitHub-hosted macOS capacity can leave a job queued until the 15-minute
-    # queue limit cancels it. Ubuntu and Windows remain required; macOS is a
-    # best-effort signal and never blocks the run.
-    continue-on-error: ${{ matrix.experimental }}
+    # queue limit cancels it. On push/PR only Ubuntu and Windows run; the
+    # macOS signal is opt-in through workflow_dispatch.
+    if: ${{ !matrix.experimental || github.event_name == 'workflow_dispatch' }}
     steps:
       - uses: actions/checkout@v4
 

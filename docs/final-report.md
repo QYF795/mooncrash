@@ -10,7 +10,7 @@ MoonCrash 已经从一个参考 WAL 原型，发展为同时覆盖**步骤返回
 - 真实可触发的 L0/L1/L2 compaction 路径验证（Storage::Memory，confirmed-flush 合约）；
 - `SyncEach` / `NoSync` / `SplitBatch` 三种策略，其中后两个是能证明 harness 有检出能力的负对照；
 - 保 `failure_signature` 的缩小器；
-- 25 个测试 × 四个 MoonBit 后端（100 次 target-test）、七个 selftest 断言、32-seed stress 和 required CI（Ubuntu/Windows，macOS 为最佳努力观察项）；
+- 25 个测试 × 四个 MoonBit 后端（100 次 target-test）、七个 selftest 断言、32-seed stress 和 required CI（Ubuntu/Windows，macOS 为手动观察项）；
 - 稳定 JSON schema 与全部证据快照。
 
 **最重要的一条结果不是“全绿”，而是“该红的一定红”：** `SplitBatch` 让 4/4 个整步边界通过，却因 in-flight 检查在 3 个调用内点失败而被拒绝；`NoSync` 的 17 个检查失败 12 个；regolith 的无 `flush` 控制丢失 `ghost=1` 被抓。
@@ -66,7 +66,7 @@ MoonCrash 已经从一个参考 WAL 原型，发展为同时覆盖**步骤返回
 - JSON schema：campaign v2、shrink v2、stress v3、selftest v2、demo v2、regolith v1；
 - 报告使用 core `@json.parse` 的测试与独立 Python 解析验证；
 - 25 个测试在 wasm / wasm-gc / js / native 全部通过（100 次）；
-- GitHub Actions：`moon check --target all --deny-warn`、fmt diff、`moon test --target all`、release tests、selftest、stress、quickstart、regolith demo。Ubuntu/Windows 必过；macOS 因 hosted runner 容量可能被取消，设置为 `continue-on-error` 观察项。
+- GitHub Actions：`moon check --target all --deny-warn`、fmt diff、`moon test --target all`、release tests、selftest、stress、quickstart、regolith demo、regolith seeded stress。push/PR 必过 Ubuntu/Windows；macOS 仅在手动 `workflow_dispatch` 运行（hosted runner 容量可能取消排队 15 分钟的 job，v0.2.0 曾三平台全通过）。
 - README、设计边界、adapter contract、验收记录、证据快照与 changelog 更新。
 
 ## 3. 可直接复核的命令
@@ -94,7 +94,7 @@ moon run examples/regolith_stress --target wasm-gc
 | 撕裂尾不会导致半条记录恢复 | 215/215 字节前缀 | 硬件/内核所有部分写行为 |
 | shrink 保留失败类别 | 两个独立目标分别为 boundary:missing 与 in_flight:discontinuity | 全局最短或所有失败签名 |
 | regolith 的 confirmed-flush 合约 | 真实 API、8/8、触发 compaction、重新打开 | fsync/硬件掉电、flush 内部 in-flight |
-| CI 可复现 | Ubuntu/Windows required 全绿；macOS 为可选观察项；v0.1.1 曾三平台通过 | 主办方已验收 / macOS 永远可用 |
+| CI 可复现 | Ubuntu/Windows required 全绿；macOS 为手动观察项；v0.2.0 / v0.1.1 曾三平台通过 | 主办方已验收 / macOS 永远可用 |
 
 ## 5. 结论与后续
 

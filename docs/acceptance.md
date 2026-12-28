@@ -146,7 +146,7 @@ moon run examples/quickstart --target wasm-gc
 ## 8. CI 与可复现性
 
 - GitHub Actions 每个 push：`moon check --target all --deny-warn`、`moon fmt` diff gate、`moon test --target all`、`moon test --target all --release`、`selftest`、`stress`、`quickstart`。
-- required runner：Ubuntu、Windows 通过；macOS 作为 `continue-on-error` 的最佳努力观察项（2026-12-27 实测两个 attempt 都在 GitHub macOS 队列 15 分钟后被自动取消，属于 hosted runner 容量问题，不是测试失败）。v0.1.1 的三平台 run 曾通过。
+- required runner：Ubuntu、Windows 通过。macOS 仅通过手动 `workflow_dispatch` 运行：2026-12-27 实测多个自动 attempt 在 GitHub macOS 队列 15 分钟后被自动取消，而且 `continue-on-error` 对 cancelled job 并不阻止整个 run 失败；v0.2.0 有一次三平台全成功，v0.1.1 也三平台通过。为免 runner 容量把必过 CI 错误标红，push/PR 不再运行 macOS。
 - `.gitattributes` 固定 LF，降低 Windows `moon fmt` 行尾噪声。
 - 版本、命令和证据：`docs/evidence/versions.txt`、`tests.txt`、`selftest.txt`、`demo.txt`、`demo.json`、`stress.txt`、`stress.json`、`quickstart.txt`、`regolith.txt`、`regolith.json`。
 
@@ -157,7 +157,7 @@ moon run examples/quickstart --target wasm-gc
 | 第 1 周：真实存储 adapter | regolith 0.5.2 adapter + 4 个测试 + 2 个可运行 demo；8/8 手写步骤 + 768/768 seeded stress confirm-flush；真实 compaction；无 flush 控制被抓 |
 | 第 2 周：第二独立引擎 / 对抗 adapter + 更多负对照 | 参考 WAL 与 regolith 两个独立实现族；新增 SplitBatch 对抗策略；NoSync、SplitBatch、unflushed put 三类负对照 |
 | 第 3 周：调用内/部分写语义与保形 shrink | 每次 fs mutation 的 in-flight 镜像；before/after 双允许集 oracle；SplitBatch 检出；`failure_signature` + 保形 shrink；torn-tail 字节前缀保留 |
-| 第 4 周：稳定 schema、CI、文档、演示 | campaign v2 / shrink v2 / stress v3 / selftest v2 / demo v2 / regolith v1；四后端 25 tests；required CI（Ubuntu/Windows）+ 可选 macOS；Mooncakes 包；结项报告和证据 |
+| 第 4 周：稳定 schema、CI、文档、演示 | campaign v2 / shrink v2 / stress v3 / selftest v2 / demo v2 / regolith v1；四后端 25 tests；required CI（Ubuntu/Windows）+ 手动 macOS 观察项；Mooncakes 包；结项报告和证据 |
 
 更完整的“承诺→验收”解释见 [final-report.md](final-report.md)。
 
