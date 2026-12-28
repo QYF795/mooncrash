@@ -1,6 +1,6 @@
 # Storage adapter contract
 
-**Status (v0.2.0): implemented for `QYF795/regolith@0.5.2` over `Storage::Memory`, at confirmed-flush boundaries.** This document remains the contract for further adapters. The implementation lives in [`adapters/regolith/`](../adapters/regolith/).
+**Status (v0.2.1): implemented for `QYF795/regolith@0.5.2` over `Storage::Memory`, at confirmed-flush boundaries.** The adapter is exercised by a hand-written 8-step workload (8/8 boundaries) and seeded generated workloads (32 × 24 = 768/768 boundaries, compaction peaks L0=1 / L1=2 / L2=2). This document remains the contract for further adapters. The implementation lives in [`adapters/regolith/`](../adapters/regolith/).
 
 ## Why an adapter at all
 

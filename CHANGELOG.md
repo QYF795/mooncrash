@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.2.1 — 2026-12-28
+
+### Added
+
+- Seeded regolith stress: 32 deterministic workloads × 24 confirmed-flush steps = 768 real-engine boundaries; all passed, with compaction peaks L0=1 / L1=2 / L2=2.
+- `examples/regolith_stress` and an extra adapter test for generated workloads.
+- `mooncakes` distribution for `QYF795/mooncrash` (0.2.0 published, 0.2.1 this patch).
+
+### Changed
+
+- Test suite: 25 tests on each of wasm / wasm-gc / js / native = 100 target-test runs.
+- Documentation records the Mooncakes install command and the new real-engine stress evidence.
+
 ## 0.2.0 — 2026-12-27
 
 Final-acceptance candidate.

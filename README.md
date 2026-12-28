@@ -4,7 +4,9 @@
 
 ![CI](https://github.com/QYF795/mooncrash/actions/workflows/stable_check.yml/badge.svg)
 
-> 状态：**0.2.0 · 结项候选版本**。核心验证逻辑零第三方依赖；另有一个可选 adapter 使用固定版本 `QYF795/regolith@0.5.2`。它验证的是模型化的 API 可见持久性，不是硬件掉电证明。
+> 状态：**0.2.1 · 结项候选版本**。核心验证逻辑零第三方依赖；另有一个可选 adapter 使用固定版本 `QYF795/regolith@0.5.2`。它验证的是模型化的 API 可见持久性，不是硬件掉电证明。
+>
+> Mooncakes：`moon add QYF795/mooncrash@0.2.1`。
 
 ## 60 秒复核
 
@@ -17,6 +19,7 @@ moon run cmd/main --target wasm-gc -- demo
 moon run cmd/main --target wasm-gc -- stress
 moon run examples/quickstart --target wasm-gc
 moon run examples/regolith_demo --target wasm-gc
+moon run examples/regolith_stress --target wasm-gc
 ```
 
 `selftest` 的 7 个硬断言：
@@ -68,7 +71,7 @@ MoonCrash 因此不做另一个通用 WAL/KV，而是做 **oracle 与故障边�
 
 **和相邻工作的边界：** 不是输入 fuzzer、不是分布式节点模拟器、不是形式化证明器。当前也不模拟硬件控制器、真实内核掉电或并发线程。详见 [docs/design.md](docs/design.md)。
 
-## v0.2.0 已交付
+## v0.2.1 已交付
 
 | 能力 | 状态 | 可复核证据 |
 |---|---|---|
@@ -80,8 +83,9 @@ MoonCrash 因此不做另一个通用 WAL/KV，而是做 **oracle 与故障边�
 | 保形 shrinker | 完成 | `boundary:missing` 8→1 step / 9 trials；`in_flight:discontinuity` 3→1 step / 4 trials |
 | Seeded stress | 完成 | 32 seeds × 24 步：32/32 safe，800 boundary + 1465 in-flight 检查；NoSync 32/32 被检出；SplitBatch 26/32 被检出 |
 | 真实引擎 adapter | 完成（首个） | regolith 0.5.2 on `Storage::Memory`：8/8 confirmed-flush 边界；触发 L0/L1/L2；无 flush 负对照被抓 |
+| 真实引擎 seeded stress | 完成 | regolith 生成式 32 seeds × 24 步：768/768 confirmed-flush 边界通过；文件峰值 L0=1、L1=2、L2=2 |
 | 机器可读报告 | 完成 | campaign v2、shrink v2、stress v3、selftest v2、demo v2、regolith v1，均用 core `@json.parse` 或独立 JSON parser 验证 |
-| 回归网 | 完成 | 24 个测试 × wasm/wasm-gc/js/native 全过；CI 必过项为 Ubuntu/Windows；macOS 为最佳努力观察项（runner 容量不足时会被 GitHub 在 15 分钟后取消排队） |
+| 回归网 | 完成 | 25 个测试 × wasm/wasm-gc/js/native 全过（100 次 target-test）；CI 必过项为 Ubuntu/Windows；macOS 为最佳努力观察项（runner 容量不足时会被 GitHub 在 15 分钟后取消排队） |
 | 其他真实引擎 / in-flight adapter | 下一阶段 | 当前真实 adapter 只验证 regolith 的 confirmed-flush 边界；未声称覆盖其 `flush` 内部所有存储写 |
 
 数字和运行命令见 [docs/acceptance.md](docs/acceptance.md) 与 [docs/evidence/](docs/evidence/)。
@@ -122,6 +126,7 @@ optional:  RegolithAdapter
 | [`adapters/regolith/`](adapters/regolith/) | 真实 regolith 0.5.2 adapter、confirmed-flush 8 步 workload 与无 flush 负对照 |
 | [`examples/quickstart/`](examples/quickstart/) | 最小可运行示例（含 Batch） |
 | [`examples/regolith_demo/`](examples/regolith_demo/) | 真实引擎演示：`REGOLITH ADAPTER: PASS` |
+| [`examples/regolith_stress/`](examples/regolith_stress/) | 32 seeds × 24 步的真实 regolith confirmed-flush 生成式压力验证 |
 | [`cmd/main/main.mbt`](cmd/main/main.mbt) | CLI：`selftest` / `demo` / `torn` / `shrink` / `stress` |
 
 ## 关键语义
@@ -147,7 +152,8 @@ optional:  RegolithAdapter
 
 ## 路线图
 
-- **v0.2.0（本版本）**：in-flight 语义、保形 shrink、真实 regolith adapter、adversarial controls、CI 与结项证据。
+- **v0.2.1（本版本）**：在 v0.2.0 基础上增加 768 个真实 regolith confirmed-flush 边界的 seeded stress，并发布 Mooncakes 包。
+- **v0.2.0**：in-flight 语义、保形 shrink、真实 regolith adapter、adversarial controls、CI 与结项证据。
 - **v0.3**：第二个真实存储适配器；为支持可插拔 IO 的引擎加入 in-flight adapter 能力；更多目录/rename 与部分写负对照。
 - **v1.0**：稳定适配器接口与报告 schema、外部采纳案例、长期兼容承诺。
 

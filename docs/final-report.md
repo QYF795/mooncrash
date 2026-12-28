@@ -1,4 +1,4 @@
-# MoonCrash v0.2.0 结项报告
+# MoonCrash v0.2.1 结项报告
 
 > 结项候选版本，日期 2026-12-27。以下“已通过”均指仓库中可复跑的检查，不代表主办方已经完成正式验收。
 
@@ -10,7 +10,7 @@ MoonCrash 已经从一个参考 WAL 原型，发展为同时覆盖**步骤返回
 - 真实可触发的 L0/L1/L2 compaction 路径验证（Storage::Memory，confirmed-flush 合约）；
 - `SyncEach` / `NoSync` / `SplitBatch` 三种策略，其中后两个是能证明 harness 有检出能力的负对照；
 - 保 `failure_signature` 的缩小器；
-- 24 个测试 × 四个 MoonBit 后端（96 次 target-test）、七个 selftest 断言、32-seed stress 和 required CI（Ubuntu/Windows，macOS 为最佳努力观察项）；
+- 25 个测试 × 四个 MoonBit 后端（100 次 target-test）、七个 selftest 断言、32-seed stress 和 required CI（Ubuntu/Windows，macOS 为最佳努力观察项）；
 - 稳定 JSON schema 与全部证据快照。
 
 **最重要的一条结果不是“全绿”，而是“该红的一定红”：** `SplitBatch` 让 4/4 个整步边界通过，却因 in-flight 检查在 3 个调用内点失败而被拒绝；`NoSync` 的 17 个检查失败 12 个；regolith 的无 `flush` 控制丢失 `ghost=1` 被抓。
@@ -19,13 +19,15 @@ MoonCrash 已经从一个参考 WAL 原型，发展为同时覆盖**步骤返回
 
 ### 第 1 周：接真实存储 adapter
 
-**交付：** `adapters/regolith/`、`examples/regolith_demo/`、3 个 adapter 测试。
+**交付：** `adapters/regolith/`、`examples/regolith_demo/`、`examples/regolith_stress/`、4 个 adapter 测试。
 
 - 只通过公开 API：`WriteBatch`、`Db::write`、`Db::flush`、`list/read`、`Db::open_with_options`、`Db::scan`。
 - 每个 step 是一个 atomic `WriteBatch` + `flush`；`flush` 返回是 regolith 文档声明的 process-crash durability 确认点。
 - crash image = `Storage::Memory` 中所有文件的按名副本；恢复 = 新建 MemoryStorage + 真实重新打开。
 - 8 步 workload（单键写、删、原子混合 batch、覆盖、再写入）覆盖 L0→L1 和 L1→L2 compaction。
 - **结果：** 8/8 confirmed-flush 边界恢复正确；运行中文件峰值 L0=1、L1=1、L2=1，最终 L2=1；`unflushed_put_control.caught=true`。
+- **补充压测：** 32 个确定性 seed × 24 步 = 768 个 confirmed-flush 边界全部通过；文件峰值 L0=1、L1=2、L2=2。
+- **分发：** `QYF795/mooncrash` 已发布到 Mooncakes，可通过 `moon add QYF795/mooncrash@0.2.1` 获取。
 
 ### 第 2 周：第二实现族 / 对抗 adapter 与更多负对照
 
@@ -63,7 +65,7 @@ MoonCrash 已经从一个参考 WAL 原型，发展为同时覆盖**步骤返回
 
 - JSON schema：campaign v2、shrink v2、stress v3、selftest v2、demo v2、regolith v1；
 - 报告使用 core `@json.parse` 的测试与独立 Python 解析验证；
-- 24 个测试在 wasm / wasm-gc / js / native 全部通过（96 次）；
+- 25 个测试在 wasm / wasm-gc / js / native 全部通过（100 次）；
 - GitHub Actions：`moon check --target all --deny-warn`、fmt diff、`moon test --target all`、release tests、selftest、stress、quickstart、regolith demo。Ubuntu/Windows 必过；macOS 因 hosted runner 容量可能被取消，设置为 `continue-on-error` 观察项。
 - README、设计边界、adapter contract、验收记录、证据快照与 changelog 更新。
 
@@ -78,6 +80,7 @@ moon run cmd/main --target wasm-gc -- stress
 moon run examples/quickstart --target wasm-gc
 moon run examples/regolith_demo --target wasm-gc
 moon run examples/regolith_demo --target wasm-gc -- --json
+moon run examples/regolith_stress --target wasm-gc
 ```
 
 预期关键输出与精确数字见 [docs/acceptance.md](acceptance.md)；原始文本/JSON 见 [docs/evidence/](evidence/)。

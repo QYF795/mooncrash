@@ -1,0 +1,2 @@
+regolith stress: 768/768 confirmed boundaries passed across 32 campaigns (seed 1..32, 24 steps each), 0 failed
+  compaction peaks: L0=1, L1=2, L2=2

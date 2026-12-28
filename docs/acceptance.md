@@ -1,4 +1,4 @@
-# MoonCrash v0.2.0 验收记录
+# MoonCrash v0.2.1 验收记录
 
 本文件记录结项候选版本的可复核结果。机器产生的原始文本/JSON 在 [docs/evidence/](evidence/) 中；所有数字均来自实际运行，不使用手填的“预期值”充当证据。
 
@@ -8,6 +8,7 @@
 - 远端 CI 使用官方 setup 的最新稳定工具链；最新成功 run 见 README 徽章。
 - 参考引擎：MoonCrash 的 MCR1 reference WAL。
 - 真实引擎：pinned `QYF795/regolith@0.5.2`（Mooncakes），只通过其公开 API 与 `Storage::Memory`。
+- 分发：`QYF795/mooncrash` 已发布 Mooncakes，0.2.1 为本次文档对应版本。
 - 核心库只依赖 MoonBit core；regolith 只是可选 adapter 子包的第三方依赖。
 
 ## 2. 全量测试
@@ -20,13 +21,13 @@ moon test --target all --deny-warn
 结果（[evidence/tests.txt](evidence/tests.txt)）：
 
 ```text
-Total tests: 24, passed: 24, failed: 0. [wasm]
-Total tests: 24, passed: 24, failed: 0. [wasm-gc]
-Total tests: 24, passed: 24, failed: 0. [js]
-Total tests: 24, passed: 24, failed: 0. [native]
+Total tests: 25, passed: 25, failed: 0. [wasm]
+Total tests: 25, passed: 25, failed: 0. [wasm-gc]
+Total tests: 25, passed: 25, failed: 0. [js]
+Total tests: 25, passed: 25, failed: 0. [native]
 ```
 
-共 **96 次 target-test** 通过。测试分布：
+共 **100 次 target-test** 通过。测试分布：
 
 - `crashfs_test.mbt`（4）：working/durable、文件 sync、目录屏障、rename/remove/recreate、truncate。
 - `wal_test.mbt`（8）：MCR1 round trip、原子 batch、损坏/截断/垃圾尾、安全策略 vs NoSync、torn-tail、边界/调用内计数、保形 shrink、JSON。
@@ -34,7 +35,7 @@ Total tests: 24, passed: 24, failed: 0. [native]
 - `stress_test.mbt`（3）：seed 确定性及类别覆盖；seed 1 的跨后端 golden；32 seeds 的 safe/NoSync/SplitBatch 汇总。
 - `report_wbtest.mbt`（2）：campaign v2 / torn-tail / shrink v2 用 core `@json.parse` 反向解析核对。
 - `robustness_test.mbt`（2）：超大 payload 长度停在帧头；64 组伪随机 bytes 不恢复任何记录。
-- `adapters/regolith/adapter_wbtest.mbt`（3）：8/8 confirmed-flush 恢复；无 flush 负对照被抓；regolith JSON v1 解析及 compaction 覆盖。
+- `adapters/regolith/adapter_wbtest.mbt`（4）：8/8 confirmed-flush 恢复；无 flush 负对照被抓；regolith JSON v1 解析及 compaction 覆盖；32 seeds × 24 步的生成式 confirmed-flush 压测 768/768。
 
 ## 3. 内建自检（7 个硬断言）
 
@@ -122,6 +123,16 @@ REGOLITH ADAPTER: PASS
 
 JSON：`mooncrash.regolith.v1`，包含 engine、storage、durability_contract、passed/failed、peaks/final files 和逐点 expected/actual，见 [evidence/regolith.json](evidence/regolith.json)。
 
+真实引擎的 seeded stress：
+
+```bash
+moon run examples/regolith_stress --target wasm-gc
+```
+
+输出：`regolith stress: 768/768 confirmed boundaries passed across 32 campaigns (seed 1..32, 24 steps each), 0 failed`；compaction 文件峰值 `L0=1, L1=2, L2=2`。这 32 个 workload 直接复用 MoonCrash 的确定性 seed 生成器，并逐层转换为 regolith 的 confirmed WriteBatch + flush 事务；每个边界仍复用新 MemoryStorage 的真实重新打开路径。
+
+原始输出：[evidence/regolith_stress.txt](evidence/regolith_stress.txt)。
+
 **边界声明：** 这里只用 regolith 的 `Storage::Memory` 与 confirmed-flush（进程级）契约；不证明 OS 级 fsync、硬件掉电，也未对 regolith 的 `flush` 内部逐 storage write 做 in-flight 注入。in-flight oracle 的覆盖来自参考 WAL 的 `CrashFs` 路径。
 
 ## 7. Quickstart
@@ -143,10 +154,10 @@ moon run examples/quickstart --target wasm-gc
 
 | 申报书承诺 | 交付结果 |
 |---|---|
-| 第 1 周：真实存储 adapter | regolith 0.5.2 adapter + 3 个测试 + runnable demo；8/8 confirmed-flush；真实 compaction；无 flush 控制被抓 |
+| 第 1 周：真实存储 adapter | regolith 0.5.2 adapter + 4 个测试 + 2 个可运行 demo；8/8 手写步骤 + 768/768 seeded stress confirm-flush；真实 compaction；无 flush 控制被抓 |
 | 第 2 周：第二独立引擎 / 对抗 adapter + 更多负对照 | 参考 WAL 与 regolith 两个独立实现族；新增 SplitBatch 对抗策略；NoSync、SplitBatch、unflushed put 三类负对照 |
 | 第 3 周：调用内/部分写语义与保形 shrink | 每次 fs mutation 的 in-flight 镜像；before/after 双允许集 oracle；SplitBatch 检出；`failure_signature` + 保形 shrink；torn-tail 字节前缀保留 |
-| 第 4 周：稳定 schema、CI、文档、演示 | campaign v2 / shrink v2 / stress v3 / selftest v2 / demo v2 / regolith v1；四后端 24 tests；required CI（Ubuntu/Windows）+ 可选 macOS；结项报告和证据 |
+| 第 4 周：稳定 schema、CI、文档、演示 | campaign v2 / shrink v2 / stress v3 / selftest v2 / demo v2 / regolith v1；四后端 25 tests；required CI（Ubuntu/Windows）+ 可选 macOS；Mooncakes 包；结项报告和证据 |
 
 更完整的“承诺→验收”解释见 [final-report.md](final-report.md)。
 
