@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.3.0 — 2026-12-28
+
+### Added
+
+- Second real-engine adapter: pinned `Nanaloveyuki/vellum@0.5.1`, native-only, using actual disk page files plus the sibling `.wal`. 9/9 confirmed transaction boundaries; real fresh-directory reopen with `@vellum.open`; 8192-byte main file; uncommitted-put control caught.
+- `rename_publish_control`: correct rename-publish with `sync_dir` passes 24/24; deliberate missing final `sync_dir` is rejected (2/17). Covers the directory-sync omission negative control.
+- `wrong_overwrite_control`: in-place WAL overwrite from offset zero loses/mixes earlier records; rejected (7/24, first `missing alpha=1`).
+- `partial_write_report`: every byte prefix (0..full length) of each newly written record at all 7 write calls; 221/221 cuts recover to before/full after, 0 rejected. This checks mid-write semantics per write, beyond the final-image torn-tail scan.
+- CLI: `controls` and `partial`; selftest now has 11 hard assertions (added directory-sync, wrong-overwrite and partial-write checks).
+- Docs: second-engine and negative-control sections, updated final report, acceptance record and evidence.
+
+### Changed
+
+- Test suite: wasm/wasm-gc/js 28 tests each, native 30 tests (vellum tests run on native only), total 114 target-test runs.
+- Version/CLI strings now 0.3.0; regolith-only claim removed where superseded.
+
 ## 0.2.1 — 2026-12-28
 
 ### Added

@@ -1,6 +1,11 @@
 # Storage adapter contract
 
-**Status (v0.2.1): implemented for `QYF795/regolith@0.5.2` over `Storage::Memory`, at confirmed-flush boundaries.** The adapter is exercised by a hand-written 8-step workload (8/8 boundaries) and seeded generated workloads (32 × 24 = 768/768 boundaries, compaction peaks L0=1 / L1=2 / L2=2). This document remains the contract for further adapters. The implementation lives in [`adapters/regolith/`](../adapters/regolith/).
+**Status (v0.3.0): two real adapters implement this contract.**
+
+- `QYF795/regolith@0.5.2` over `Storage::Memory`, at confirmed-flush boundaries. 8-step workload 8/8; generated 32 × 24 = 768/768 boundaries; compaction peaks L0=1 / L1=2 / L2=2. Implementation: [`adapters/regolith/`](../adapters/regolith/).
+- `Nanaloveyuki/vellum@0.5.1`, native-only, with real disk page file and sibling `.wal`, at confirmed transaction boundaries. 8-step workload 9/9; fresh-directory reopen; main file 8192 bytes; uncommitted-put control is caught. Implementation: [`adapters/vellum/`](../adapters/vellum/).
+
+This document remains the contract for further adapters. Per-engine in-flight capture and real power-loss claims are still outside the current adapters.
 
 ## Why an adapter at all
 
@@ -43,6 +48,15 @@ Output: 8/8 confirmed-flush boundaries pass; peak files L0=1 / L1=1 / L2=1; fina
 - It snapshots at confirmed flush boundaries, not inside the engine's `flush` storage calls. In-flight atomicity is implemented and tested on the reference WAL's `CrashFs` path; it is not claimed for regolith internals.
 - Concurrency, background threads and real kernel/libc writeback are outside this adapter.
 
+## Implemented mechanism: vellum on real native files
+
+- `VellumAdapter::new()` creates a temporary directory; each `apply_step` opens a real `@vellum.Db`, runs `begin -> put/delete -> commit -> close`.
+- `snapshot()` copies the actual page file and `.wal` bytes; `from_image(image)` writes them to a fresh directory; `observe()` calls real `@vellum.open`, `begin`, `scan_prefix(b"")` and returns the sorted state.
+- `run_vellum_campaign(vellum_workload())` checks 8 steps plus the initial boundary = 9/9; main file peak/final = 8192 bytes, at most 2 real files.
+- `uncommitted_put_control()` puts but closes without commit; the re-opened state lacks `ghost=1`, so the negative control is caught.
+- The package is `supported_targets = "native"`; this is intentional, because vellum's disk API is native-only. `moon test --target all` therefore has 28 tests on wasm/wasm-gc/js and 30 on native.
+- Vellum's own docs note data pages have no CRC and the engine does not claim hardware power loss; this adapter does not upgrade those claims. It verifies the engine's commit/reopen behavior and fresh-directory recovery.
+
 ## Acceptance checklist
 
 For the first adapter (regolith 0.5.2):
@@ -56,7 +70,7 @@ For the first adapter (regolith 0.5.2):
 - [x] Known gaps documented (above).
 - [x] Report contains expected/actual and first difference; JSON schema `mooncrash.regolith.v1`.
 
-A second real engine and per-engine in-flight capture remain future work. An all-green baseline alone is not enough; the negative control plus fresh-reopen path are the evidence that the result is not self-confirming.
+Both current real adapters are confirmed-boundary adapters. Per-engine in-flight capture remains future work. An all-green baseline alone is not enough; the negative controls plus fresh-reopen path are the evidence that the result is not self-confirming.
 
 ## Not permitted
 

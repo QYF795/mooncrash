@@ -1,4 +1,4 @@
-# MoonCrash 设计与边界（v0.2）
+# MoonCrash 设计与边界（v0.3）
 
 ## 目标与不变量
 
@@ -127,6 +127,45 @@ payload  = op_count:u32 | repeated(op_kind:u8, key_len:u32,
 - 不修改 regolith 的源码或逻辑来让测试通过；它只是一项 pinned 依赖，测试只调用公共 API。
 - `unflushed_put_control` 故意把 `put` 返回当确认点但不 flush；重新打开后 `ghost` 消失，所以控制被“抓到”。这不是 regolith 的 bug，而是 adapter 没有误把未确认内存写当成持久化的证据。
 
+## Vellum adapter：第二个真实引擎、真实文件
+
+可选包 [`adapters/vellum/`](../adapters/vellum/) 依赖 pinned `Nanaloveyuki/vellum@0.5.1`。它标注 `supported_targets = "native"`，与 regolith 的 `Storage::Memory` 不同，直接使用磁盘上的 page file + sibling `.wal`：
+
+1. 每个 step 打开真实 `Db`，`begin -> put/delete -> commit -> close`。commit 返回才成为已确认事务边界；`Flush` 是 no-op（vellum 的每个 commit 已 sync）。
+2. `snapshot()` 用 `@fs.read_binary` 复制当前真实 page file 和 `.wal` 字节（最多 2 个文件）。
+3. `from_image(image)` 把字节写入**新临时目录**；`observe()` 在该目录调用真实 `@vellum.open`、`begin`、`scan_prefix(b"")` 读回全部键值，再 abort/close。
+4. 测试对 8 步 showcase 检查 9 个边界（0 + step 1..8），结果 9/9，main 文件最大/最终 8192 bytes；`uncommitted_put_control` 只 `put` 不 `commit`，关闭重开后 `ghost` 消失、caught=true。
+
+边界：vellum 只 native；验证的是 confirmed transaction boundary，没有在 `commit` 内部逐次 fs write 上做 in-flight 注入，也不把真实 OS 文件系统当成硬件掉电证明。
+
+## 更多负对照
+
+### 漏 `sync_dir` 的 rename-publish
+
+`rename_publish_control(steps, RenamePolicy)` 是独立于 `WalStore` 的小 WAL 状态机：
+
+```text
+old = read("wal")
+create("wal.next") -> write(full old + record) -> sync_file("wal.next")
+-> rename("wal.next", "wal") -> [Synced: sync_dir(); MissingSyncDir: 省略]
+```
+
+正确 `Synced` 在 showcase 上 boundary 9/9 + in-flight 15/15 全过；`MissingSyncDir` 的 bytes 已 durable 但目录项仍指旧 inode，boundary 1/9、in-flight 1/8，只有 2/17，首差异 `missing alpha=1`。这直接证明 `sync_file` 不够、目录屏障必须建模。
+
+### 错误覆盖 WAL
+
+`wrong_overwrite_control(steps)` 用 `CrashFs` 建一个故意错误的 in-place 写入者：每步不 append，而是把旧 WAL 的槽从 offset 0 重新覆盖为当前 record（并保留更长旧尾）。旧记录丢失或残留；showcase 仅 7/24 通过（boundary 2/9、in-flight 5/15），首差异 `missing alpha=1`，被拒。它是“错误覆盖”负对照，不是正确的参考 WAL 行为。
+
+## 逐次 write 的 partial-write oracle
+
+`partial_write_report(steps)` 在 safe `SyncEach` 重放中，对每个非 Flush 的 commit write 记录调用：把新追加 record 的每个字节前缀（0..len）拼到执行前的合法 WAL，运行严格 `scan_wal`。
+
+- `cut < record_len` 必须恢复为 before-state；
+- `cut == record_len` 必须恢复为 after-state；
+- 不允许任何半条 record 形成中间键值集合。
+
+showcase：**7 次 write calls、221/221 cuts 合法、0 rejected**。这与 `torn_tail_report` 的 215/215（只对一份最终完整 WAL 取前缀）是不同检查。
+
 ## 结论边界：已证明与未证明
 
 ### 已证明（有限模型内）
@@ -135,15 +174,19 @@ payload  = op_count:u32 | repeated(op_kind:u8, key_len:u32,
 - `NoSync` 在 17 个检查中失败 12 个（边界 7、in-flight 5）；
 - `SplitBatch` 在 batch_workload 的 4/4 整步边界全过，却在 5/8 in-flight 点中失败 3 个——证明 in-flight 检查不是冗余；
 - 215 个 torn-tail 字节前缀全部落在合法前缀状态；
+- partial-write：7 次 write calls、221/221 个当前 record 字节前缀全部合法；
+- 正确 rename-publish 24/24 通过；漏 sync_dir 仅 2/17、错误覆盖仅 7/24，都被拒；
 - 两个 shrink 目标分别保留 `boundary:missing` 与 `in_flight:discontinuity`；
 - 32 个 seed 的 800 个 boundary + 1465 个 in-flight 安全检查全过；NoSync 32/32、SplitBatch 26/32 被检出；
 - regolith 0.5.2 的 `Storage::Memory` 在 8 个 confirmed-flush 边界上从真实 `Db::open_with_options` 恢复出正确状态。
+- vellum 0.5.1 在 9 个 confirmed transaction boundaries 上从真实 native page file + `.wal` 重新打开恢复出正确状态。
 
 ### 未证明
 
-- 任意真实存储引擎的正确性；当前只接了一个真实引擎 adapter，且限于其 confirmed-flush 边界；
+- 任意真实存储引擎的正确性；当前接了两个真实引擎 adapter（regolith、vellum），且都限于各自的 confirmed 边界；
 - 所有真实文件系统在任意并发下的语义；
 - regolith 内部每次 `write` 在 flush 中途的 in-flight 原子性；
+- vellum 在 `commit` 内部的逐次文件 write 的 in-flight 原子性；
 - 硬件/内核/控制器掉电；这不是 fsync 或 write-barrier 的物理证明；
 - 并发线程、async 任务之间的数据竞争或可线性化性；
 - 形式化全称证明。MoonCrash 给出确定性反例或有限测试通过证据。

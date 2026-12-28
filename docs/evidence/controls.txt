@@ -1,0 +1,5 @@
+MoonCrash negative controls
+rename_publish_synced: 24/24 checks passed (boundary 9/9, in-flight 15/15), detected=false, first=none
+rename_publish_missing_sync_dir: 2/17 checks passed (boundary 1/9, in-flight 1/8), detected=true, first=missing alpha=1
+wrong_overwrite_truncate_to_latest: 7/24 checks passed (boundary 2/9, in-flight 5/15), detected=true, first=missing alpha=1
+CONTROLS: PASS

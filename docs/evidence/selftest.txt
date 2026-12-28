@@ -6,4 +6,8 @@ PASS split-batch passes whole-step boundaries but fails in-flight atomicity
 PASS torn-tail scan accepts every byte prefix
 PASS shrinker preserves the boundary:missing failure signature
 PASS shrinker preserves in_flight:discontinuity for split-batch
+PASS rename publish with sync_dir passes every boundary and in-flight check
+PASS missing-sync_dir negative control is rejected
+PASS wrong-overwrite negative control is rejected
+PASS partial-write oracle accepts every record cut on every write
 SELFTEST: PASS

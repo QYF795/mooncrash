@@ -1,0 +1,5 @@
+MoonCrash x vellum@0.5.1 (native, real files) - second real engine demo
+vellum@0.5.1 (native): 9/9 confirmed transaction boundaries passed, 0 failed
+  real disk files: max 2 files, main peak=8192 bytes, final main=8192 bytes
+uncommitted-put control: caught=true; expected ghost=1, recovered empty=true
+VELLUM ADAPTER: PASS
